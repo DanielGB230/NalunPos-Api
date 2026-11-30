@@ -40,7 +40,7 @@ public sealed class SqlServerPersistenceTestDatabase : IAsyncLifetime
     public PosDbContext CreateContext()
     {
         var options = new DbContextOptionsBuilder<PosDbContext>()
-            .UseSqlServer(ConnectionString)
+            .UsePosSqlServer(ConnectionString)
             .Options;
 
         return new PosDbContext(options);

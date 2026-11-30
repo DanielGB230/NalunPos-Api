@@ -52,11 +52,7 @@ public static class DependencyInjection
         {
             if (!string.IsNullOrWhiteSpace(connectionString))
             {
-                options.UseSqlServer(connectionString,
-                    sql => sql
-                        .MigrationsAssembly(typeof(PosDbContext).Assembly.FullName)
-                        .CommandTimeout(30)
-                        .EnableRetryOnFailure(maxRetryCount: 3));
+                options.UsePosSqlServer(connectionString);
             }
             options.AddPosSaveChangesInterceptors(provider);
         });

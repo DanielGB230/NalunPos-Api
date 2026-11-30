@@ -158,7 +158,7 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
         var sp = services.BuildServiceProvider();
 
         var optionsBuilder = new DbContextOptionsBuilder<PosDbContext>();
-        optionsBuilder.UseSqlServer(ConnectionString);
+        optionsBuilder.UsePosSqlServer(ConnectionString);
         optionsBuilder.AddPosSaveChangesInterceptors(sp);
 
         var sessionContextInterceptor = sp.GetRequiredService<TenantSessionContextInterceptor>();
@@ -194,7 +194,7 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
         services.AddScoped<PosDbContext>(sp =>
         {
             var optionsBuilder = new DbContextOptionsBuilder<PosDbContext>();
-            optionsBuilder.UseSqlServer(ConnectionString);
+            optionsBuilder.UsePosSqlServer(ConnectionString);
             optionsBuilder.AddPosSaveChangesInterceptors(sp);
 
             var sessionContextInterceptor = sp.GetRequiredService<TenantSessionContextInterceptor>();

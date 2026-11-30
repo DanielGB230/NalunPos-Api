@@ -96,7 +96,7 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
 
                     services.AddDbContext<PosDbContext>((provider, options) =>
                     {
-                        options.UseSqlServer(_fixture.ConnectionString);
+                        options.UsePosSqlServer(_fixture.ConnectionString);
                         options.AddPosSaveChangesInterceptors(provider);
                     });
                 });

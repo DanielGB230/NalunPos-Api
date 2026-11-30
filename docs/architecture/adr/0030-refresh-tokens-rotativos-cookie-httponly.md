@@ -72,6 +72,7 @@ CREATE TABLE RefreshTokens (
 ### 6. Capa Infrastructure
 - **`RefreshTokenGenerator`**: genera token opaco + hash SHA-256.
 - **`RefreshTokenStore`**: usa `IAuthenticationSessionScope` para todas las operaciones (acceso por `TokenHash` y `FamilyId`); rotación atómica con transacción + `ExecuteUpdateAsync` condicional.
+- **Reejecución segura de la rotación**: `RotateAsync` envuelve su transacción en `Database.CreateExecutionStrategy()` porque `EnableRetryOnFailure` prohíbe transacciones de usuario fuera de la estrategia. El delegado es reejecutable: abre su propia transacción, reestablece el scope de sesión (`SESSION_CONTEXT` es por conexión) y desvincula las entidades añadidas si el intento falla. La configuración de SQL Server (ensamblado de migraciones, `CommandTimeout` y reintentos) vive en un único `UsePosSqlServer` compartido por producción y pruebas.
 - **`RefreshTokenConfiguration`**: Fluent API con índices únicos y filtro `RevokedAtUtc IS NULL`.
 - **`HttpContextCurrentUserClaims`**: implementa `ICurrentUserClaims` leyendo claims estándar (`NameIdentifier`, `roleId`, `Role`, `Email`, `Name`, `tenantId`).
 - **`AuthUserLookup.FindByIdAsync`**: nuevo método para re-validar usuario/rol en refresh (misma lógica fail-closed que `FindByEmailAsync`).

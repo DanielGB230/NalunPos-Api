@@ -32,7 +32,7 @@ public class RefreshTokenFamilyExpiryMigrationTests
         };
 
         var options = new DbContextOptionsBuilder<PosDbContext>()
-            .UseSqlServer(connectionBuilder.ConnectionString)
+            .UsePosSqlServer(connectionBuilder.ConnectionString)
             .Options;
 
         await using var db = new PosDbContext(options);

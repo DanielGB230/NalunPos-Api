@@ -84,8 +84,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Pos
         }
 
         var optionsBuilder = new DbContextOptionsBuilder<PosDbContext>();
-        optionsBuilder.UseSqlServer(connectionString,
-            sql => sql.MigrationsAssembly(typeof(PosDbContext).Assembly.FullName));
+        optionsBuilder.UsePosSqlServer(connectionString);
 
         // Design-time: sin tenant activo (null), sin interceptores de request
         return new PosDbContext(optionsBuilder.Options, null, null, null);
