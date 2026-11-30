@@ -73,6 +73,15 @@ CREATE TABLE RefreshTokens (
 - **`RefreshTokenGenerator`**: genera token opaco + hash SHA-256.
 - **`RefreshTokenStore`**: usa `IAuthenticationSessionScope` para todas las operaciones (acceso por `TokenHash` y `FamilyId`); rotación atómica con transacción + `ExecuteUpdateAsync` condicional.
 - **Reejecución segura de la rotación**: `RotateAsync` envuelve su transacción en `Database.CreateExecutionStrategy()` porque `EnableRetryOnFailure` prohíbe transacciones de usuario fuera de la estrategia. El delegado es reejecutable: abre su propia transacción, reestablece el scope de sesión (`SESSION_CONTEXT` es por conexión) y desvincula las entidades añadidas si el intento falla. La configuración de SQL Server (ensamblado de migraciones, `CommandTimeout` y reintentos) vive en un único `UsePosSqlServer` compartido por producción y pruebas.
+- **Elevación acotada de `AllowGlobalUserLookup` (F1.G.12)**: `IAuthenticationSession` expone `ElevateGlobalUserLookupAsync(ct) -> IAsyncDisposable`; los métodos `EnableGlobalUserLookupAsync`/`DisableGlobalUserLookupAsync` se eliminaron para que el uso incorrecto no compile. `RefreshTokenStore` y `AuthUserLookup` usan `await using (await session.ElevateGlobalUserLookupAsync(ct))`, sin `try/finally` duplicados.
+- **Restablecimiento y fallo de limpieza**: el reset se ejecuta con `CancellationToken.None` y, si falla, se registra con `ILogger` sin datos sensibles y **nunca** reemplaza la excepción primaria. La sesión queda marcada como descartada y se cierra la conexión.
+- **Conexión propia vs. no propia**:
+  | Conexión | Reset correcto | Reset falla sin excepción primaria | Reset falla con excepción primaria |
+  |---|---|---|---|
+  | Propia (abierta por el scope) | Restaura el contexto y cierra | Cierra/descarta; el resultado de la operación se conserva | Cierra/descarta; propaga la excepción primaria |
+  | No propia (ya abierta, p. ej. transacción externa) | Restaura el contexto y la deja abierta | Cierra la conexión (fail-closed); si la operación vuelve a usar la sesión, falla con `InvalidOperationException` | Cierra la conexión (fail-closed); propaga la excepción primaria |
+- **Garantía del pool**: al cerrar una conexión, el pool de Microsoft.Data.SqlClient restablece el estado de sesión antes de reutilizar la conexión física; `SESSION_CONTEXT` no sobrevive al reuso. Cita: *"The pool resets reusable SQL Server session state before assigning a physical connection to another logical connection"* (Microsoft Learn, **SQL Server connection pooling with Microsoft.Data.SqlClient**). La prueba de integración lee `SESSION_CONTEXT(N'AllowGlobalUserLookup')` en la siguiente conexión y exige `NULL`.
+- **Idempotencia y reintentos**: `DisposeAsync` de la elevación y de la sesión son idempotentes; cada intento de `CreateExecutionStrategy` abre y libera su propia sesión antes del reintento.
 - **`RefreshTokenConfiguration`**: Fluent API con índices únicos y filtro `RevokedAtUtc IS NULL`.
 - **`HttpContextCurrentUserClaims`**: implementa `ICurrentUserClaims` leyendo claims estándar (`NameIdentifier`, `roleId`, `Role`, `Email`, `Name`, `tenantId`).
 - **`AuthUserLookup.FindByIdAsync`**: nuevo método para re-validar usuario/rol en refresh (misma lógica fail-closed que `FindByEmailAsync`).
@@ -93,6 +102,7 @@ CREATE TABLE RefreshTokens (
 ### 9. Acceso a RefreshTokens bajo `IAuthenticationSessionScope`
 - `RefreshTokenStore` usa `IAuthenticationSessionScope` (patrón `SqlServerAuthenticationSessionScope`) para elevar temporalmente `AllowGlobalUserLookup` y consultar `RefreshTokens` **sin filtro de tenant** (la tabla no tiene RLS ni `TenantId`).
 - **No usa `IgnoreQueryFilters()` suelto**: el scope maneja `SESSION_CONTEXT` (`AllowGlobalUserLookup`, `IsSuperAdmin`, `TenantId`) de forma balanceada y segura.
+- **F1.G.12**: la elevación se expresa con `await using` y un objeto `IAsyncDisposable`; el restablecimiento nunca lanza para no enmascarar la excepción primaria. La tabla de decisión para conexión propia/no propia está en §6.
 
 ## Justificación
 - **Seguridad**: Rotación + detección de reuso mitiga robo de refresh token (RFC 6749, OWASP).
@@ -121,4 +131,5 @@ CREATE TABLE RefreshTokens (
 
 ## Referencias
 - ADR 0001 (Clean Architecture), ADR 0008 (Multi-tenancy), ADR 0018 (TimeProvider), ADR 0023 (Roles/Session), ADR 0026 (UTC), ADR 0029 (Access Token Lifetime), ADR 0033 (Vigencia absoluta y purga de refresh tokens).
+- Microsoft Learn: [SQL Server connection pooling with Microsoft.Data.SqlClient](https://learn.microsoft.com/en-us/sql/connect/ado-net/sql-server-connection-pooling) y [sp_set_session_context (Transact-SQL)](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-set-session-context-transact-sql).
 - RFC 6749 (OAuth 2.0), RFC 9457 (ProblemDetails), RFC 6265 (Cookies).

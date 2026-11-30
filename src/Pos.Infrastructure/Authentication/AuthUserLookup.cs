@@ -38,16 +38,11 @@ public class AuthUserLookup : IAuthUserLookup
         await using var session = await _sessionScope.BeginAsync(cancellationToken);
 
         User? user;
-        await session.EnableGlobalUserLookupAsync(cancellationToken);
-        try
+        await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
         {
             user = await _dbContext.Users
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(u => u.Email == emailVo, cancellationToken);
-        }
-        finally
-        {
-            await session.DisableGlobalUserLookupAsync(cancellationToken);
         }
 
         if (user is null)
@@ -94,11 +89,12 @@ public class AuthUserLookup : IAuthUserLookup
         var emailVo = new Email(normalized);
 
         await using var session = await _sessionScope.BeginAsync(cancellationToken);
-        await session.EnableGlobalUserLookupAsync(cancellationToken);
-
-        return await _dbContext.Users
-            .IgnoreQueryFilters()
-            .AnyAsync(u => u.Email == emailVo && (excludeId == null || u.Id != excludeId.Value), cancellationToken);
+        await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
+        {
+            return await _dbContext.Users
+                .IgnoreQueryFilters()
+                .AnyAsync(u => u.Email == emailVo && (excludeId == null || u.Id != excludeId.Value), cancellationToken);
+        }
     }
 
     public async Task<AuthUser?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -111,16 +107,11 @@ public class AuthUserLookup : IAuthUserLookup
         await using var session = await _sessionScope.BeginAsync(cancellationToken);
 
         User? user;
-        await session.EnableGlobalUserLookupAsync(cancellationToken);
-        try
+        await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
         {
             user = await _dbContext.Users
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-        }
-        finally
-        {
-            await session.DisableGlobalUserLookupAsync(cancellationToken);
         }
 
         if (user is null)

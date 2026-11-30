@@ -444,6 +444,77 @@ public class ArchitectureTests
     }
 
     [Fact]
+    public void AuthenticationSession_MustExposeOnly_ScopedGlobalUserLookupElevation()
+    {
+        var methods = typeof(Pos.Infrastructure.Authentication.IAuthenticationSession)
+            .GetMethods()
+            .Select(method => method.Name)
+            .ToList();
+
+        Assert.Contains(
+            nameof(Pos.Infrastructure.Authentication.IAuthenticationSession.ElevateGlobalUserLookupAsync),
+            methods);
+        Assert.DoesNotContain("EnableGlobalUserLookupAsync", methods);
+        Assert.DoesNotContain("DisableGlobalUserLookupAsync", methods);
+
+        var violations = new List<string>();
+        foreach (var file in SourceTreeIndex.Src.Files)
+        {
+            int references = file.Root.DescendantNodes()
+                .OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax>()
+                .Count(identifier => identifier.Identifier.ValueText is
+                    "EnableGlobalUserLookupAsync" or "DisableGlobalUserLookupAsync");
+
+            if (references > 0)
+            {
+                violations.Add($"{Path.GetRelativePath(SolutionDirectory.Root, file.FilePath)} ({references})");
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"Los métodos EnableGlobalUserLookupAsync/DisableGlobalUserLookupAsync no deben existir en src; " +
+            $"use ElevateGlobalUserLookupAsync con await using. Violaciones: {string.Join(", ", violations)}");
+    }
+
+    [Fact]
+    public void SessionContextWrites_MustBeLimitedTo_AuthenticationSessionScopeAndTenantInterceptor()
+    {
+        var allowedFiles = new[]
+        {
+            "src/Pos.Infrastructure/Authentication/SqlServerAuthenticationSessionScope.cs",
+            "src/Pos.Infrastructure/Persistence/Interceptors/TenantSessionContextInterceptor.cs"
+        };
+
+        var violations = new List<string>();
+        foreach (var file in SourceTreeIndex.Src.Files)
+        {
+            var normalized = file.FilePath.Replace('\\', '/');
+            if (normalized.Contains("/Migrations/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!file.SyntaxTree.ToString().Contains("sp_set_session_context", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!allowedFiles.Any(allowed => normalized.EndsWith(allowed, StringComparison.OrdinalIgnoreCase)))
+            {
+                violations.Add(Path.GetRelativePath(SolutionDirectory.Root, file.FilePath));
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"sp_set_session_context solo puede invocarse desde SqlServerAuthenticationSessionScope.cs " +
+            $"(elevación/restauración) y TenantSessionContextInterceptor.cs (TenantId/IsSuperAdmin en ConnectionOpened). " +
+            $"El interceptor no puede escribir AllowGlobalUserLookup: " +
+            $"AllowGlobalUserLookup_MustOnlyBeReferencedBy_AuthUserLookup lo impide. Violaciones: {string.Join(", ", violations)}");
+    }
+
+    [Fact]
     public void Dispatcher_MustNot_Use_Dynamic_Or_Runtime_Binder()
     {
         var dispatcherType = typeof(Pos.Application.Common.Dispatching.Dispatcher);

@@ -67,9 +67,9 @@
 - **Autenticación bajo RLS (`IAuthenticationSessionScope` / `SqlServerAuthenticationSessionScope`):**
   - Cero `try/catch (InvalidOperationException)` ni condicionales de proveedor en `src/Pos.Infrastructure/Authentication/` (protegido por `AuthenticationGovernanceTests` con ratchet en `0`).
   - `SqlServerAuthenticationSessionScope` registra el estado inicial de la conexión y los valores previos de `SESSION_CONTEXT('TenantId')` y `SESSION_CONTEXT('IsSuperAdmin')`:
-    1. Activa `AllowGlobalUserLookup = 1` solo durante la consulta de `Users` por email y lo desactiva inmediatamente en bloque `finally`.
+    1. Activa `AllowGlobalUserLookup = 1` solo durante la consulta de `Users` por email mediante `ElevateGlobalUserLookupAsync` + `await using`; el reset ocurre al disponer la elevación con `CancellationToken.None` y nunca enmascara la excepción primaria (ADR 0030 §6).
     2. Para usuarios de tenant, fija `AllowGlobalUserLookup = 0`, `IsSuperAdmin = 0` y `TenantId = user.TenantId` mediante `SetTenantScopeAsync` para resolver el `Role` bajo RLS real de SQL Server.
-    3. Al disponer (`DisposeAsync`), restaura los valores previos de `SESSION_CONTEXT` (forzando `AllowGlobalUserLookup = 0`) y cierra la conexión solo si estaba cerrada al inicio.
+    3. Al disponer (`DisposeAsync`), restaura los valores previos de `SESSION_CONTEXT` (forzando `AllowGlobalUserLookup = 0`) y cierra la conexión solo si estaba cerrada al inicio; si el restablecimiento falla, cierra la conexión también cuando era ajena (fail-closed; ADR 0030 §6).
 - **Resolución HTTP explícita y getters puros (`ExecutionContext.SuppressFlow()` de `HybridCache`):**
   - `TenantClaimsResolver` (`Pos.Infrastructure.Multitenancy`) constituye la fuente única de parseo de `HttpContext.Items["TenantId"]` y claims (`tenantId`, `tenant_id`, `tid`), devolviendo `(Guid? TenantId, bool IsSuperAdmin)` donde `IsSuperAdmin = user.IsInRole(PlatformRoles.SuperAdmin) && TenantId is null`.
   - `TenantResolutionMiddleware` valida `context.User.Identity?.IsAuthenticated == true`, resuelve con `TenantClaimsResolver` y fija el estado explícitamente en el scope DI mediante `ITenantSetter.SetTenantId` / `SetSuperAdmin` (y `context.Items["TenantId"]` si hay tenant). Los requests anónimos no reciben estado manual (`TenantId = null`, `IsSuperAdmin = false`).

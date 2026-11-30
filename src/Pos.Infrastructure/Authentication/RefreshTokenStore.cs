@@ -37,8 +37,7 @@ public class RefreshTokenStore : IRefreshTokenStore
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
 
         await using var session = await _sessionScope.BeginAsync(cancellationToken);
-        await session.EnableGlobalUserLookupAsync(cancellationToken);
-        try
+        await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
         {
             var entity = await _dbContext.RefreshTokens
                 .AsNoTracking()
@@ -50,10 +49,6 @@ public class RefreshTokenStore : IRefreshTokenStore
             }
 
             return ToCandidate(entity);
-        }
-        finally
-        {
-            await session.DisableGlobalUserLookupAsync(cancellationToken);
         }
     }
 
@@ -68,8 +63,7 @@ public class RefreshTokenStore : IRefreshTokenStore
         ArgumentException.ThrowIfNullOrWhiteSpace(tokenHash);
 
         await using var session = await _sessionScope.BeginAsync(cancellationToken);
-        await session.EnableGlobalUserLookupAsync(cancellationToken);
-        try
+        await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
         {
             var entity = RefreshToken.CreateInitial(
                 userId,
@@ -82,10 +76,6 @@ public class RefreshTokenStore : IRefreshTokenStore
             _dbContext.RefreshTokens.Add(entity);
             await _dbContext.SaveChangesAsync(cancellationToken);
             return entity.ExpiresAtUtc;
-        }
-        finally
-        {
-            await session.DisableGlobalUserLookupAsync(cancellationToken);
         }
     }
 
@@ -104,8 +94,7 @@ public class RefreshTokenStore : IRefreshTokenStore
         }
 
         await using var session = await _sessionScope.BeginAsync(cancellationToken);
-        await session.EnableGlobalUserLookupAsync(cancellationToken);
-        try
+        await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
         {
             int affected = await _dbContext.RefreshTokens
                 .Where(r => r.TokenHash == tokenHash)
@@ -115,10 +104,6 @@ public class RefreshTokenStore : IRefreshTokenStore
 
             // ExecuteUpdateAsync no dispara SaveChanges; el cambio ya se aplicó en SQL.
             // No se requiere SaveChangesAsync porque ExecuteUpdateAsync persiste directamente.
-        }
-        finally
-        {
-            await session.DisableGlobalUserLookupAsync(cancellationToken);
         }
     }
 
@@ -136,18 +121,13 @@ public class RefreshTokenStore : IRefreshTokenStore
         }
 
         await using var session = await _sessionScope.BeginAsync(cancellationToken);
-        await session.EnableGlobalUserLookupAsync(cancellationToken);
-        try
+        await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
         {
             await _dbContext.RefreshTokens
                 .Where(r => r.FamilyId == familyId && r.RevokedAtUtc == null)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(r => r.RevokedAtUtc, revokedAtUtc)
                     .SetProperty(r => r.RevokedReason, reason), cancellationToken);
-        }
-        finally
-        {
-            await session.DisableGlobalUserLookupAsync(cancellationToken);
         }
     }
 
@@ -176,8 +156,7 @@ public class RefreshTokenStore : IRefreshTokenStore
             // El scope de sesión depende de la conexión (SESSION_CONTEXT): se establece
             // en cada intento para que un reintento nunca herede un contexto perdido.
             await using var session = await _sessionScope.BeginAsync(cancellationToken);
-            await session.EnableGlobalUserLookupAsync(cancellationToken);
-            try
+            await using (await session.ElevateGlobalUserLookupAsync(cancellationToken))
             {
                 await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
                 RefreshToken? newEntity = null;
@@ -256,10 +235,6 @@ public class RefreshTokenStore : IRefreshTokenStore
                     // posible (conexión inutilizada) y se propaga el error original.
                     throw;
                 }
-            }
-            finally
-            {
-                await session.DisableGlobalUserLookupAsync(cancellationToken);
             }
         });
     }

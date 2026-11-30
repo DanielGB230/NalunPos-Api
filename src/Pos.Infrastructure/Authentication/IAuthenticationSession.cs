@@ -6,8 +6,12 @@ namespace Pos.Infrastructure.Authentication;
 /// </summary>
 public interface IAuthenticationSession : IAsyncDisposable
 {
-    Task EnableGlobalUserLookupAsync(CancellationToken cancellationToken = default);
-    Task DisableGlobalUserLookupAsync(CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Eleva temporalmente <c>AllowGlobalUserLookup</c> mientras el objeto devuelto
+    /// permanezca vivo. El restablecimiento ocurre en <see cref="IAsyncDisposable.DisposeAsync"/>
+    /// y nunca reemplaza una excepción primaria.
+    /// </summary>
+    Task<IAsyncDisposable> ElevateGlobalUserLookupAsync(CancellationToken cancellationToken = default);
+
     Task SetTenantScopeAsync(Guid tenantId, CancellationToken cancellationToken = default);
 }
-

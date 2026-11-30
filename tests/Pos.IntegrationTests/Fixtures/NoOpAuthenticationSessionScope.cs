@@ -13,10 +13,18 @@ public sealed class NoOpAuthenticationSessionScope : IAuthenticationSessionScope
 
     private sealed class NoOpSession : IAuthenticationSession
     {
-        public Task EnableGlobalUserLookupAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task DisableGlobalUserLookupAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<IAsyncDisposable> ElevateGlobalUserLookupAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IAsyncDisposable>(NoOpAsyncDisposable.Instance);
+
         public Task SetTenantScopeAsync(Guid tenantId, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class NoOpAsyncDisposable : IAsyncDisposable
+    {
+        public static readonly NoOpAsyncDisposable Instance = new();
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }
-

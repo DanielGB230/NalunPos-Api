@@ -1,7 +1,10 @@
 using System.Data;
 using System.Data.Common;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Pos.Infrastructure.Persistence.Context;
 
 namespace Pos.Infrastructure.Authentication;
@@ -30,10 +33,14 @@ public sealed class SqlServerAuthenticationSessionScope : IAuthenticationSession
         """;
 
     private readonly PosDbContext _dbContext;
+    private readonly ILogger _logger;
 
-    public SqlServerAuthenticationSessionScope(PosDbContext dbContext)
+    public SqlServerAuthenticationSessionScope(
+        PosDbContext dbContext,
+        ILogger<SqlServerAuthenticationSessionScope>? logger = null)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _logger = logger ?? NullLogger<SqlServerAuthenticationSessionScope>.Instance;
     }
 
     public async Task<IAuthenticationSession> BeginAsync(CancellationToken cancellationToken = default)
@@ -49,7 +56,12 @@ public sealed class SqlServerAuthenticationSessionScope : IAuthenticationSession
         try
         {
             var (previousTenantId, previousIsSuperAdmin) = await ReadPreviousContextAsync(connection, cancellationToken);
-            return new SqlServerAuthenticationSession(this, wasConnectionClosed, previousTenantId, previousIsSuperAdmin);
+            return new SqlServerAuthenticationSession(
+                this,
+                _logger,
+                wasConnectionClosed,
+                previousTenantId,
+                previousIsSuperAdmin);
         }
         catch
         {
@@ -64,10 +76,8 @@ public sealed class SqlServerAuthenticationSessionScope : IAuthenticationSession
 
     internal async Task SetGlobalUserLookupAsync(bool enabled, CancellationToken cancellationToken)
     {
-        var connection = _dbContext.Database.GetDbConnection();
-        using var cmd = CreateBoundCommand(connection, SqlSetGlobalLookupFlag);
-        AddParameter(cmd, "@allowGlobalUserLookup", enabled ? 1 : 0);
-        await cmd.ExecuteNonQueryAsync(cancellationToken);
+        object[] parameters = [new SqlParameter("@allowGlobalUserLookup", enabled ? 1 : 0)];
+        await _dbContext.Database.ExecuteSqlRawAsync(SqlSetGlobalLookupFlag, parameters, cancellationToken);
     }
 
     internal async Task SetTenantScopeAsync(Guid tenantId, CancellationToken cancellationToken)
@@ -80,31 +90,25 @@ public sealed class SqlServerAuthenticationSessionScope : IAuthenticationSession
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    internal async Task RestoreAndCloseAsync(
-        bool shouldCloseConnection,
+    internal async Task RestoreAsync(
         Guid? previousTenantId,
-        int? previousIsSuperAdmin)
+        int? previousIsSuperAdmin,
+        CancellationToken cancellationToken)
     {
-        try
+        var connection = _dbContext.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
         {
-            var connection = _dbContext.Database.GetDbConnection();
-            if (connection.State == ConnectionState.Open)
-            {
-                using var cmd = CreateBoundCommand(connection, SqlSetFullAuthenticationScope);
-                AddParameter(cmd, "@allowGlobalUserLookup", 0);
-                AddParameter(cmd, "@isSuperAdmin", previousIsSuperAdmin.HasValue ? previousIsSuperAdmin.Value : DBNull.Value);
-                AddParameter(cmd, "@tenantId", previousTenantId.HasValue ? previousTenantId.Value : DBNull.Value);
-                await cmd.ExecuteNonQueryAsync(CancellationToken.None);
-            }
+            return;
         }
-        finally
-        {
-            if (shouldCloseConnection)
-            {
-                await _dbContext.Database.CloseConnectionAsync();
-            }
-        }
+
+        using var cmd = CreateBoundCommand(connection, SqlSetFullAuthenticationScope);
+        AddParameter(cmd, "@allowGlobalUserLookup", 0);
+        AddParameter(cmd, "@isSuperAdmin", previousIsSuperAdmin.HasValue ? previousIsSuperAdmin.Value : DBNull.Value);
+        AddParameter(cmd, "@tenantId", previousTenantId.HasValue ? previousTenantId.Value : DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
+
+    internal Task CloseConnectionAsync() => _dbContext.Database.CloseConnectionAsync();
 
     private async Task<(Guid? TenantId, int? IsSuperAdmin)> ReadPreviousContextAsync(
         DbConnection connection,

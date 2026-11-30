@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,7 @@ using Pos.Infrastructure.Multitenancy;
 using Pos.Infrastructure.Persistence.Context;
 using Pos.Infrastructure.Persistence.Interceptors;
 using Pos.Infrastructure.Persistence.Repositories;
+using Pos.IntegrationTests.Support;
 using Xunit;
 
 namespace Pos.IntegrationTests.Fixtures;
@@ -141,7 +143,10 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    public PosDbContext CreateDbContext(Guid? tenantId = null, bool? isSuperAdmin = null)
+    public PosDbContext CreateDbContext(
+        Guid? tenantId = null,
+        bool? isSuperAdmin = null,
+        params IInterceptor[] commandInterceptors)
     {
         var services = new ServiceCollection();
         bool superAdminFlag = isSuperAdmin ?? false;
@@ -160,6 +165,11 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
         var optionsBuilder = new DbContextOptionsBuilder<PosDbContext>();
         optionsBuilder.UsePosSqlServer(ConnectionString);
         optionsBuilder.AddPosSaveChangesInterceptors(sp);
+
+        if (commandInterceptors.Length > 0)
+        {
+            optionsBuilder.AddCommandInterceptors(commandInterceptors);
+        }
 
         var sessionContextInterceptor = sp.GetRequiredService<TenantSessionContextInterceptor>();
 

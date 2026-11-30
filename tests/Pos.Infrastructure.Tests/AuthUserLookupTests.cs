@@ -22,16 +22,10 @@ public class AuthUserLookupTests
 
         private sealed class RecordingSession(List<string> events) : IAuthenticationSession
         {
-            public Task EnableGlobalUserLookupAsync(CancellationToken cancellationToken = default)
+            public Task<IAsyncDisposable> ElevateGlobalUserLookupAsync(CancellationToken cancellationToken = default)
             {
                 events.Add("EnableGlobalLookup");
-                return Task.CompletedTask;
-            }
-
-            public Task DisableGlobalUserLookupAsync(CancellationToken cancellationToken = default)
-            {
-                events.Add("DisableGlobalLookup");
-                return Task.CompletedTask;
+                return Task.FromResult<IAsyncDisposable>(new RecordingElevation(events));
             }
 
             public Task SetTenantScopeAsync(Guid tenantId, CancellationToken cancellationToken = default)
@@ -44,6 +38,15 @@ public class AuthUserLookupTests
             {
                 events.Add("Dispose");
                 return ValueTask.CompletedTask;
+            }
+
+            private sealed class RecordingElevation(List<string> events) : IAsyncDisposable
+            {
+                public ValueTask DisposeAsync()
+                {
+                    events.Add("DisableGlobalLookup");
+                    return ValueTask.CompletedTask;
+                }
             }
         }
     }
