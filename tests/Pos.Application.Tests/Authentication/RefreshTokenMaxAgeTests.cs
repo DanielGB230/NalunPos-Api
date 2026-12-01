@@ -25,6 +25,8 @@ public class RefreshTokenMaxAgeTests
 
     private readonly FakeAuthUserLookup _authUserLookup = new();
     private readonly FakePasswordHasher _passwordHasher = new();
+    private readonly FakeDummyPasswordHash _dummyPasswordHash = new();
+    private readonly FakeLoginLockoutStore _loginLockoutStore = new();
     private readonly FakeTokenGenerator _tokenGenerator = new();
     private readonly FakeTenantStatusReader _tenantStatusReader = new();
     private readonly FakeRefreshTokenStore _refreshTokenStore = new();
@@ -60,12 +62,15 @@ public class RefreshTokenMaxAgeTests
         new(
             _authUserLookup,
             _passwordHasher,
+            _dummyPasswordHash,
+            _loginLockoutStore,
             _tokenGenerator,
             _tenantStatusReader,
             _refreshTokenStore,
             _refreshTokenGenerator,
             _timeProvider,
-            options);
+            options,
+            new LoginLockoutOptions());
 
     private RefreshTokenCommandHandler BuildRefreshHandler(RefreshTokenOptions options) =>
         new(

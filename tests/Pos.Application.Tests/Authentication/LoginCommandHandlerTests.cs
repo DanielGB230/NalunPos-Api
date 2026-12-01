@@ -13,12 +13,15 @@ public class LoginCommandHandlerTests
 {
     private readonly FakeAuthUserLookup _authUserLookup = new();
     private readonly FakePasswordHasher _passwordHasher = new();
+    private readonly FakeDummyPasswordHash _dummyPasswordHash = new();
+    private readonly FakeLoginLockoutStore _loginLockoutStore = new();
     private readonly FakeTokenGenerator _tokenGenerator = new();
     private readonly FakeTenantStatusReader _tenantStatusReader = new();
     private readonly FakeRefreshTokenStore _refreshTokenStore = new();
     private readonly FakeRefreshTokenGenerator _refreshTokenGenerator = new();
     private readonly TimeProvider _timeProvider = TimeProvider.System;
     private readonly RefreshTokenOptions _refreshTokenOptions = new() { RefreshTokenDays = 7 };
+    private readonly LoginLockoutOptions _loginLockoutOptions = new();
     private readonly LoginCommandHandler _handler;
 
     public LoginCommandHandlerTests()
@@ -26,12 +29,15 @@ public class LoginCommandHandlerTests
         _handler = new LoginCommandHandler(
             _authUserLookup,
             _passwordHasher,
+            _dummyPasswordHash,
+            _loginLockoutStore,
             _tokenGenerator,
             _tenantStatusReader,
             _refreshTokenStore,
             _refreshTokenGenerator,
             _timeProvider,
-            _refreshTokenOptions);
+            _refreshTokenOptions,
+            _loginLockoutOptions);
     }
 
     [Fact]
@@ -389,6 +395,127 @@ public class LoginCommandHandlerTests
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorType.Unauthorized, result.Error.Type);
         Assert.Equal("Credenciales de acceso inválidas.", result.Error.Message);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithNonExistentEmail_ShouldStillInvokePasswordVerificationOnce()
+    {
+        // Arrange: el usuario no existe, pero el handler debe pagar SIEMPRE un coste de
+        // verificación equivalente para no filtrar la existencia por tiempo de respuesta.
+        var command = new LoginCommand("nonexistent@domain.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Same(_dummyPasswordHash.Value, Assert.Single(_passwordHasher.VerifyCalls));
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithInactiveUser_ShouldStillInvokePasswordVerificationOnce()
+    {
+        // Arrange
+        var user = User.Create(
+            new Email("inactive@tenant.com"),
+            new PasswordHash(_passwordHasher.HashPassword("Password123!")),
+            Guid.NewGuid(),
+            tenantId: Guid.NewGuid(),
+            firstName: "User",
+            lastName: "Tenant",
+            timeProvider: TimeProvider.System);
+        user.Deactivate(TimeProvider.System);
+        _authUserLookup.Users.Add(user);
+
+        var command = new LoginCommand("inactive@tenant.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Same(_dummyPasswordHash.Value, Assert.Single(_passwordHasher.VerifyCalls));
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithIncorrectPassword_ShouldVerifyStoredHashAndRegisterFailedAttempt()
+    {
+        // Arrange
+        var user = CreateActiveTenantUser("wrong-password@tenant.com", "RightPassword!");
+        var command = new LoginCommand("wrong-password@tenant.com", "WrongPassword!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Unauthorized, result.Error.Type);
+        Assert.Same(user.PasswordHash, Assert.Single(_passwordHasher.VerifyCalls));
+
+        var failure = Assert.Single(_loginLockoutStore.FailedAttempts);
+        Assert.Equal(user.Id, failure.UserId);
+        Assert.Equal(user.TenantId, failure.TenantId);
+        Assert.Equal(_loginLockoutOptions.MaxFailedAttempts, failure.Policy.MaxFailedAttempts);
+        Assert.Empty(_loginLockoutStore.Resets);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithValidCredentials_ShouldResetLoginLockoutState()
+    {
+        // Arrange
+        var user = CreateActiveTenantUser("reset@tenant.com", "Password123!");
+        var command = new LoginCommand("reset@tenant.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(user.Id, Assert.Single(_loginLockoutStore.Resets));
+        Assert.Empty(_loginLockoutStore.FailedAttempts);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenAccountIsLockedOut_ShouldUseDummyVerificationAndNotTouchLockoutState()
+    {
+        // Arrange
+        var user = CreateActiveTenantUser("locked@tenant.com", "Password123!");
+        user.RecordFailedLogin(
+            _loginLockoutOptions.MaxFailedAttempts,
+            _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(10),
+            _timeProvider);
+
+        var command = new LoginCommand("locked@tenant.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert: misma respuesta genérica, sin revelar el bloqueo ni la existencia.
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Unauthorized, result.Error.Type);
+        Assert.Equal("Auth.InvalidCredentials", result.Error.Code);
+        Assert.Same(_dummyPasswordHash.Value, Assert.Single(_passwordHasher.VerifyCalls));
+        Assert.Empty(_loginLockoutStore.FailedAttempts);
+        Assert.Empty(_loginLockoutStore.Resets);
+    }
+
+    private User CreateActiveTenantUser(string email, string password)
+    {
+        Guid tenantId = Guid.NewGuid();
+        Guid roleId = Guid.NewGuid();
+        var user = User.Create(
+            new Email(email),
+            new PasswordHash(_passwordHasher.HashPassword(password)),
+            roleId,
+            tenantId: tenantId,
+            firstName: "Lockout",
+            lastName: "User",
+            timeProvider: TimeProvider.System);
+
+        _authUserLookup.Users.Add(user);
+        _authUserLookup.SetRoleName(roleId, TenantRoles.TenantAdmin);
+        _tenantStatusReader.SetStatus(tenantId, TenantStatus.Active);
+        return user;
     }
 
     [Fact]

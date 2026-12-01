@@ -141,6 +141,23 @@ public class SecurityStartupTests
     }
 
     [Fact]
+    public void App_FailsToStart_WhenLoginLockoutPolicyIsInconsistent()
+    {
+        using var factory = CreateBaseFactory(builder =>
+        {
+            builder.UseSetting("LoginLockout:BaseLockoutSeconds", "10");
+            builder.UseSetting("LoginLockout:MaxLockoutSeconds", "5");
+        });
+
+        Action act = () => _ = factory.CreateClient();
+
+        act.Should().Throw<Exception>()
+            .Where(ex => ex.ToString().Contains("LoginLockout") ||
+                         ex.ToString().Contains("MaxLockoutSeconds") ||
+                         ex.ToString().Contains("OptionsValidationException"));
+    }
+
+    [Fact]
     public void App_FailsToStart_WhenDatabaseInitializationFails()
     {
         using var factory = CreateBaseFactory(builder =>

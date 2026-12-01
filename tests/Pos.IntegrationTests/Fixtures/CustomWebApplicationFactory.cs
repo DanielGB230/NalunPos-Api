@@ -103,6 +103,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<Pos.Infrastructure.Authentication.IAuthenticationSessionScope>();
             services.AddScoped<Pos.Infrastructure.Authentication.IAuthenticationSessionScope, NoOpAuthenticationSessionScope>();
 
+            // InMemory no soporta el UPDATE atómico del bloqueo: el puerto se sustituye por
+            // un no-op. La persistencia real se cubre contra SQL Server (F1.I.1).
+            services.RemoveAll<Pos.Application.Common.Interfaces.ILoginLockoutStore>();
+            services.AddScoped<Pos.Application.Common.Interfaces.ILoginLockoutStore, NoOpLoginLockoutStore>();
+
             // HybridCache NO se registra aquí: ya lo registra AddInfrastructureServices()
             // (src/Pos.Infrastructure/DependencyInjection.cs) en el pipeline de producción.
         });

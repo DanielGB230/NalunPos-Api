@@ -225,4 +225,57 @@ public class UserTests
         var roleEvent = user.DomainEvents.OfType<DomainEvents.UserRoleChangedDomainEvent>().Single();
         Assert.Equal(roleChangedTime.UtcDateTime, roleEvent.OccurredOnUtc);
     }
+
+    [Fact]
+    public void IsLockedOutAt_ShouldOnlyBeTrueWhileLockoutHasNotExpired()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var timeProvider = new Common.FakeTimeProvider(now);
+        var user = User.Create("lockout@pos.com", "HASH", Guid.NewGuid(), Guid.NewGuid(), timeProvider);
+
+        user.RecordFailedLogin(5, now.UtcDateTime.AddMinutes(1), timeProvider);
+
+        Assert.True(user.IsLockedOutAt(now.UtcDateTime));
+        Assert.False(user.IsLockedOutAt(now.UtcDateTime.AddMinutes(1)));
+        Assert.False(user.IsLockedOutAt(now.UtcDateTime.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void RecordFailedLogin_ShouldPersistCountAndLockoutEnd()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var timeProvider = new Common.FakeTimeProvider(now);
+        var user = User.Create("lockout-state@pos.com", "HASH", Guid.NewGuid(), Guid.NewGuid(), timeProvider);
+        var lockoutEndUtc = now.UtcDateTime.AddSeconds(30);
+
+        user.RecordFailedLogin(4, lockoutEndUtc, timeProvider);
+
+        Assert.Equal(4, user.FailedLoginAttempts);
+        Assert.Equal(lockoutEndUtc, user.LockoutEndUtc);
+        Assert.Equal(now.UtcDateTime, user.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void RecordSuccessfulLogin_ShouldClearCountAndLockoutEnd()
+    {
+        var now = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+        var timeProvider = new Common.FakeTimeProvider(now);
+        var user = User.Create("reset-lockout@pos.com", "HASH", Guid.NewGuid(), Guid.NewGuid(), timeProvider);
+        user.RecordFailedLogin(3, now.UtcDateTime.AddMinutes(1), timeProvider);
+
+        user.RecordSuccessfulLogin(timeProvider);
+
+        Assert.Equal(0, user.FailedLoginAttempts);
+        Assert.Null(user.LockoutEndUtc);
+        Assert.Equal(now.UtcDateTime, user.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void RecordFailedLogin_WithNegativeAttempts_ShouldThrowDomainException()
+    {
+        var user = User.Create("negative@pos.com", "HASH", Guid.NewGuid(), Guid.NewGuid(), _timeProvider);
+
+        Assert.Throws<DomainException>(() =>
+            user.RecordFailedLogin(-1, null, _timeProvider));
+    }
 }

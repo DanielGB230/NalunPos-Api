@@ -67,9 +67,18 @@ builder.Services.AddOptions<RefreshTokenPurgeSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-// Exponer el POCO de opciones como singleton para inyección directa en handlers de Application
+// 5c. Política de bloqueo progresivo por cuenta (F1.I.1). La validación se ejecuta
+// con IStartupValidator antes de tocar la base de datos (ADR 0035).
+builder.Services.AddOptions<Pos.Application.Common.Options.LoginLockoutOptions>()
+    .Bind(builder.Configuration.GetSection(Pos.Application.Common.Options.LoginLockoutOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+// Exponer los POCOs de opciones como singletons para inyección directa en handlers de Application
 builder.Services.AddSingleton<Pos.Application.Common.Options.RefreshTokenOptions>(
     sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Pos.Application.Common.Options.RefreshTokenOptions>>().Value);
+builder.Services.AddSingleton<Pos.Application.Common.Options.LoginLockoutOptions>(
+    sp => sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<Pos.Application.Common.Options.LoginLockoutOptions>>().Value);
 
 // 6. Registro de Background Workers
 builder.Services.AddHostedService<OutboxProcessorBackgroundService>();

@@ -103,7 +103,11 @@ public static class DependencyInjection
         services.AddHybridCache();
 #pragma warning restore EXTEXP0018
 
-        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        // PasswordHasher es stateless y thread-safe: singleton para compartir el hash
+        // ficticio precalculado de IDummyPasswordHash sin recalcularlo por petición.
+        services.TryAddSingleton<IPasswordHasher, PasswordHasher>();
+        services.TryAddSingleton<IDummyPasswordHash, DummyPasswordHash>();
+        services.AddScoped<ILoginLockoutStore, LoginLockoutStore>();
         services.AddScoped<ITokenGenerator, JwtTokenGenerator>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IAuthenticationSessionScope, SqlServerAuthenticationSessionScope>();

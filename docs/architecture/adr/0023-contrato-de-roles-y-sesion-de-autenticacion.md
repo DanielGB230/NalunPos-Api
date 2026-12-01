@@ -2,6 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-11
+- **Actualización:** 2026-12-01 — endurecimiento del login: anti-enumeración temporal y bloqueo progresivo por cuenta (F1.I.1).
 - **Contexto:** Durante la auditoría de seguridad previa a la integración con el frontend (`NalunPos-Front`), se identificaron vulnerabilidades y acoplamientos críticos en la emisión del contrato de sesión y en la gestión de roles bajo Row-Level Security (RLS) en SQL Server 2022:
   1. `ITokenGenerator` conservaba un overload legado (`GenerateToken(User)`) que emitía el literal `"User"` y omitía `ClaimTypes.Role` para los roles operativos de tenant (`TenantAdmin`, `Supervisor`, `InventoryManager`, `Cajero`), mientras `LoginResponse` tampoco exponía el nombre canónico del rol.
   2. **Riesgo crítico P1 (escalación por colisión de nombre / `RoleId` insuficiente):** Un rol personalizado de tenant llamado `"SuperAdmin"` (con variaciones de mayúsculas o espacios) o una combinación inconsistente `SuperAdminRoleId` + `TenantId != null` podía inducir confusión entre roles de plataforma y de tenant.
@@ -85,6 +86,43 @@
   - **Roles canónicos reconocidos:** `SuperAdmin`, `TenantAdmin`, `Supervisor`, `InventoryManager`, `Cajero`.
   - **Política Fail-Closed:** Si el rol está ausente, vacío, nulo o no coincide con uno de los nombres canónicos esperados para el módulo/vista, el frontend debe otorgar **cero privilegios** y denegar el acceso al módulo.
 
+### 8. Endurecimiento del Login: Anti-Enumeración Temporal y Bloqueo Progresivo por Cuenta
+
+#### 8.1 Anti-enumeración por tiempo
+- **Problema:** responder de inmediato cuando el email no existe (o el usuario está inactivo o bloqueado) permite inferir la existencia de la cuenta midiendo el tiempo de respuesta, incluso con un mensaje genérico.
+- **Diseño:**
+  - `IDummyPasswordHash` (Application) expone un único `PasswordHash`; `DummyPasswordHash` (Infrastructure) es **singleton** y calcula el hash una sola vez, de forma perezosa y thread-safe, con `IPasswordHasher.HashPassword` (mismos parámetros Argon2id: `m=65536`, `t=3`, `p=1`). No hay literales de hash sueltos ni parámetros duplicados.
+  - `LoginCommandHandler` ejecuta `IPasswordHasher.Verify` **exactamente una vez** en todos los caminos: usuario inexistente, inactivo y bloqueado verifican contra el hash ficticio; el usuario existente y no bloqueado verifica contra su hash real.
+  - La respuesta es idéntica en todos los casos: HTTP `401` con `code = "Auth.InvalidCredentials"`.
+  - Las pruebas unitarias asertan **qué hash** se verificó (identidad del `PasswordHash` inyectado), nunca tiempos reales; la integración solo compara el contrato HTTP (mismo status y mismo `code`) para usuario desconocido y contraseña incorrecta.
+
+#### 8.2 Bloqueo progresivo por cuenta
+- **Persistencia:** `Users.FailedLoginAttempts` (`int NOT NULL DEFAULT 0`) y `Users.LockoutEndUtc` (`datetime2 NULL`), migración `AddUserLoginLockout`. No se crea una tabla de intentos: una fila por cuenta ya está cubierta por la política RLS existente.
+- **Política configurable (`LoginLockout`):** `LoginLockoutOptions` con `MaxFailedAttempts = 5`, `BaseLockoutSeconds = 60`, `GrowthFactor = 2.0`, `MaxLockoutSeconds = 900`. Se valida con DataAnnotations + `IValidatableObject` (el tope nunca puede ser menor que la base) y se registra con `ValidateOnStart()`; `IStartupValidator.Validate()` detiene el arranque antes de cualquier acceso a base de datos (ADR 0035).
+- **Evaluación:** `User.IsLockedOutAt(utcNow)` compara `LockoutEndUtc` contra `TimeProvider`; un bloqueo vencido no bloquea y el contador **solo se reinicia con un login exitoso**. Un intento fallido durante un bloqueo vigente no se registra ni se audita.
+- **Duración:** `base * growth^(nuevoConteo - umbral)`, acotada a `MaxLockoutSeconds`; con `GrowthFactor <= 1` se usa la duración base. El cálculo vive en la sentencia SQL, no duplicado en C#.
+- **Atomicidad (`ILoginLockoutStore` / `LoginLockoutStore`):** el incremento y el cálculo del fin de bloqueo se ejecutan en **una única sentencia `UPDATE`** que evalúa los valores originales de la fila. Dos intentos concurrentes no pueden perder incrementos ni sobrescribirse; no hay lectura-modificación-escritura en aplicación ni locks distribuidos. `ResetAsync` reinicia contador y bloqueo en otro `UPDATE` único.
+- **RLS:** el login ocurre sin tenant resuelto; el store usa la elevación acotada `IAuthenticationSessionScope.BeginAsync` + `ElevateGlobalUserLookupAsync` (F1.G.12) y, para auditar a un usuario de tenant, `SetTenantScopeAsync`. No se reintroducen `Enable`/`Disable` ni rutas de escape nuevas.
+- **Auditoría:** `AuditLogs` con `TableName = "Users"`, `Action = Update`, `TenantId` del usuario (o `PlatformScope.TenantId` para SuperAdmin) y `NewValues` limitado a `FailedLoginAttempts` y `LockoutEndUtc`. No contiene email, contraseña ni hash.
+- **Tiempo:** `TimeProvider` en handler, store y agregado; nunca `DateTime.UtcNow`.
+
+#### 8.3 Tabla de decisiones
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| Hash ficticio inyectado como singleton | Comparar contra un literal o saltar la verificación | Coste Argon2id equivalente en todos los caminos sin recalcular el hash por petición |
+| `UPDATE` atómico único con `DATEADD`/`POWER` | Leer, calcular en C# y `SaveChanges` | Evita *lost updates* y bloqueos de aplicación bajo concurrencia real |
+| Estado de bloqueo en `Users` | Tabla separada de intentos | Una fila por cuenta, sin `join`, reutiliza la política RLS existente |
+| Bloqueo progresivo con tope | Bloqueo fijo o bloqueo indefinido | Frena la fuerza bruta sin permitir un bloqueo permanente de la cuenta |
+| Reinicio solo en login exitoso | Reinicio por ventana temporal | Impide que el atacante “espere” para rearmar el contador |
+| Mismo `401` genérico para inexistente, inactivo y bloqueado | Mensaje específico de bloqueo | No confirma la existencia ni el estado de la cuenta |
+| Auditoría solo al activar/renovar bloqueo vigente | Auditar cada intento fallido | Evita inundar `AuditLogs` durante un ataque de fuerza bruta |
+
+#### 8.4 Riesgo de bloqueo malicioso (DoS) y mitigación
+- **Riesgo residual:** un atacante que conozca un email puede agotar el umbral y bloquear temporalmente esa cuenta (negación de servicio dirigida).
+- **Mitigaciones:** tope absoluto de `MaxLockoutSeconds` (900 s por defecto) que impide un bloqueo indefinido; crecimiento acotado; no se audita cada intento durante un bloqueo vigente (sin amplificación de escritura); la respuesta genérica impide confirmar que el bloqueo se produjo; el rate limiting por IP de `/auth/login` (`AuthPolicy`) limita la tasa de intentos por origen; el estado es por cuenta y no global, por lo que no degrada al resto del tenant.
+- **Decisión aceptada:** se prioriza proteger la credencial frente a la disponibilidad individual de una cuenta; el tope mantiene la ventana de indisponibilidad dentro de un rango operativo.
+
 ---
 
 ## Consecuencias
@@ -93,7 +131,10 @@
   - Eliminación total de roles ambiguos (`"User"`), colisiones de nombres reservados y vectores de escalación hacia `SuperAdmin`.
   - Contrato único de emisión JWT (`ITokenGenerator.GenerateToken(User, string)`) verificado en pruebas unitarias e integración HTTP real contra SQL Server 2022 con RLS.
   - Desacoplamiento limpio entre obtención de identidad (`TenantResolutionMiddleware` + `TenantClaimsResolver`), fijación explícita por scope (`ITenantSetter`) y lectura pura sin efectos laterales (`CurrentTenantContext`), compatible con `HybridCache` y background workers.
+  - El login paga un coste Argon2id equivalente aunque la cuenta no exista, esté inactiva o bloqueada, y la fuerza bruta queda acotada por un bloqueo progresivo persistido y atómico, verificado contra SQL Server real, incluida la concurrencia.
 - **Negativas / Trade-offs aceptados:**
+  - El bloqueo por cuenta introduce una ventana de indisponibilidad dirigida (ver §8.4); se acota con `MaxLockoutSeconds` y rate limiting por IP, no se elimina.
+  - `IPasswordHasher` pasa a registrarse como singleton (es stateless) para compartir el hash ficticio precalculado; los consumidores que dependían de su ciclo scoped deben asumir que no mantiene estado por petición.
   - `TenantResolutionMiddleware` pasa a formar parte de la lista blanca explícita de `SetSuperAdmin` en `Pos.Architecture.Tests` junto a `OutboxProcessorBackgroundService` y `PendingInvoicePlatformReader`, al ser el único punto HTTP autorizado para propagar identidad de plataforma ya validada desde el JWT.
   - Los roles personalizados creados por tenants distintos a los 4 canónicos (`TenantAdmin`, `Supervisor`, `InventoryManager`, `Cajero`) recibirán en `LoginResponse.Role` su nombre propio; el frontend aplicará política *fail-closed* si espera un rol canónico de sistema.
 

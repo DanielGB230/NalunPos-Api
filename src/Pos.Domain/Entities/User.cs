@@ -18,10 +18,18 @@ public class User : AggregateRoot<Guid>, IOptionalTenantOwnedEntity
     public string FirstName { get; private set; } = string.Empty;
     public string LastName { get; private set; } = string.Empty;
     public bool IsActive { get; private set; } = true;
+    public int FailedLoginAttempts { get; private set; }
+    public DateTime? LockoutEndUtc { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? UpdatedAtUtc { get; private set; }
 
     public string FullName => $"{FirstName} {LastName}".Trim();
+
+    /// <summary>
+    /// Indica si la cuenta está temporalmente bloqueada en el instante indicado.
+    /// Un bloqueo vencido no bloquea; el contador de fallos solo se reinicia con un login exitoso.
+    /// </summary>
+    public bool IsLockedOutAt(DateTime utcNow) => LockoutEndUtc is { } endUtc && endUtc > utcNow;
 
     private User()
     {
@@ -145,6 +153,41 @@ public class User : AggregateRoot<Guid>, IOptionalTenantOwnedEntity
             newRoleId,
             TenantId,
             UpdatedAtUtc.Value));
+    }
+
+    /// <summary>
+    /// Registra el estado de bloqueo progresivo resultante de un intento fallido.
+    /// La persistencia atómica en producción la realiza <c>ILoginLockoutStore</c>;
+    /// este método mantiene la transición canónica del agregado y permite probarla aislada.
+    /// </summary>
+    public void RecordFailedLogin(int failedLoginAttempts, DateTime? lockoutEndUtc, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        if (failedLoginAttempts < 0)
+        {
+            throw new DomainException("El número de intentos fallidos no puede ser negativo.");
+        }
+
+        if (lockoutEndUtc.HasValue && failedLoginAttempts == 0)
+        {
+            throw new DomainException("Un bloqueo requiere al menos un intento fallido.");
+        }
+
+        FailedLoginAttempts = failedLoginAttempts;
+        LockoutEndUtc = lockoutEndUtc;
+        UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+    }
+
+    /// <summary>
+    /// Reinicia el estado de bloqueo tras un inicio de sesión exitoso.
+    /// </summary>
+    public void RecordSuccessfulLogin(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        FailedLoginAttempts = 0;
+        LockoutEndUtc = null;
+        UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
     }
 
     public void Activate(TimeProvider timeProvider)
