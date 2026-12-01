@@ -515,6 +515,31 @@ public class ArchitectureTests
     }
 
     [Fact]
+    public void AuthenticationSessionScope_MustNotCreateRawDbCommands()
+    {
+        var violations = new List<string>();
+        foreach (var file in SourceTreeIndex.Src.Files)
+        {
+            var normalized = file.FilePath.Replace('\\', '/');
+            if (!normalized.Contains("/src/Pos.Infrastructure/Authentication/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (file.SyntaxTree.ToString().Contains("CreateCommand(", StringComparison.Ordinal))
+            {
+                violations.Add(Path.GetRelativePath(SolutionDirectory.Root, file.FilePath));
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            $"La ejecución de comandos de autenticación debe pasar por EF (ExecuteSqlRawAsync/SqlQueryRaw) " +
+            $"para compartir transacción, parámetros e interceptores; no se permiten DbCommand crudos. " +
+            $"Violaciones: {string.Join(", ", violations)}");
+    }
+
+    [Fact]
     public void Dispatcher_MustNot_Use_Dynamic_Or_Runtime_Binder()
     {
         var dispatcherType = typeof(Pos.Application.Common.Dispatching.Dispatcher);

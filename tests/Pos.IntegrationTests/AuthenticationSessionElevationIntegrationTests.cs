@@ -171,6 +171,52 @@ public class AuthenticationSessionElevationIntegrationTests
         Assert.Equal(["Begin", "Dispose", "Begin", "Dispose"], scope.Events);
     }
 
+    [Fact]
+    public async Task Restore_WhenFullScopeCommandFails_ShouldLogCleanupFailureAndCloseConnection()
+    {
+        var interceptor = new FailingFullScopeCommandInterceptor();
+        var logger = new CapturingLogger<SqlServerAuthenticationSessionScope>();
+        await using var db = _fixture.CreateDbContext(commandInterceptors: [interceptor]);
+        var scope = new SqlServerAuthenticationSessionScope(db, logger);
+        var store = new RefreshTokenStore(db, scope, TimeProvider.System);
+
+        var result = await store.FindByHashAsync("hash");
+
+        Assert.Null(result);
+        Assert.Equal(ConnectionState.Closed, db.Database.GetDbConnection().State);
+        Assert.Contains(
+            logger.Entries,
+            entry => entry.Level == LogLevel.Error && entry.Exception is CleanupFailureException);
+    }
+
+    [Fact]
+    public async Task SetTenantScope_WhenFullScopeCommandFails_ShouldPropagateFailureAndCloseConnection()
+    {
+        var interceptor = new FailingFullScopeCommandInterceptor();
+        await using var db = _fixture.CreateDbContext(commandInterceptors: [interceptor]);
+        var scope = new SqlServerAuthenticationSessionScope(db);
+        var session = await scope.BeginAsync();
+
+        await using (session)
+        {
+            await Assert.ThrowsAsync<CleanupFailureException>(() => session.SetTenantScopeAsync(Guid.NewGuid()));
+        }
+
+        Assert.Equal(ConnectionState.Closed, db.Database.GetDbConnection().State);
+    }
+
+    [Fact]
+    public async Task Begin_WhenReadPreviousContextFails_ShouldPropagateFailureAndCloseConnection()
+    {
+        var interceptor = new FailingPreviousContextReadInterceptor();
+        await using var db = _fixture.CreateDbContext(commandInterceptors: [interceptor]);
+        var scope = new SqlServerAuthenticationSessionScope(db);
+
+        await Assert.ThrowsAsync<CleanupFailureException>(() => scope.BeginAsync());
+
+        Assert.Equal(ConnectionState.Closed, db.Database.GetDbConnection().State);
+    }
+
     private static async Task<(int? AllowGlobal, Guid? TenantId, int? IsSuperAdmin)> ReadSessionContextAsync(
         PosDbContext dbContext)
     {
@@ -248,6 +294,41 @@ public class AuthenticationSessionElevationIntegrationTests
             }
 
             return false;
+        }
+    }
+
+    private sealed class FailingFullScopeCommandInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("AllowGlobalUserLookup", StringComparison.OrdinalIgnoreCase) &&
+                command.CommandText.Contains("IsSuperAdmin", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new CleanupFailureException();
+            }
+
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    private sealed class FailingPreviousContextReadInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("SESSION_CONTEXT", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new CleanupFailureException();
+            }
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
         }
     }
 
