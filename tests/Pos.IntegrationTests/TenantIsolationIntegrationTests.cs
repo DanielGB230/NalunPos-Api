@@ -6,6 +6,7 @@ using Pos.Domain.Interfaces;
 using Pos.Domain.ValueObjects;
 using Pos.Infrastructure.Persistence.Context;
 using Pos.IntegrationTests.Fixtures;
+using Pos.IntegrationTests.Support;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -216,7 +217,7 @@ public class TenantIsolationIntegrationTests
 
             // Validar que la BD rechaza el guardado debido a la FK compuesta (TenantId, RoleId)
             var ex = await Assert.ThrowsAsync<DbUpdateException>(async () => await dbA.SaveChangesAsync());
-            Assert.Contains("FOREIGN KEY", ex.InnerException?.Message ?? ex.Message, StringComparison.OrdinalIgnoreCase);
+            SqlExceptionAssert.AssertConstraintViolation(ex, "FK_Users_Roles_TenantId_RoleId");
         }
     }
 
@@ -241,7 +242,7 @@ public class TenantIsolationIntegrationTests
 
             // 2. Act & Assert: SQL Server CHECK CONSTRAINT (CK_Users_PlatformRole) must reject the save!
             var ex = await Assert.ThrowsAsync<DbUpdateException>(async () => await dbSuper.SaveChangesAsync());
-            Assert.Contains("CK_Users_PlatformRole", ex.InnerException?.Message ?? ex.Message, StringComparison.OrdinalIgnoreCase);
+            SqlExceptionAssert.AssertConstraintViolation(ex, "CK_Users_PlatformRole");
         }
     }
 

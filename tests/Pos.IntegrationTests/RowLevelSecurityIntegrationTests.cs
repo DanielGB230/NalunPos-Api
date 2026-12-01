@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Pos.Domain.Entities;
 using Pos.Domain.ValueObjects;
 using Pos.IntegrationTests.Fixtures;
+using Pos.IntegrationTests.Support;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -141,7 +142,7 @@ public class RowLevelSecurityIntegrationTests
             dbContextA.Roles.Add(crossRole);
 
             var exRole = await Assert.ThrowsAsync<DbUpdateException>(async () => await dbContextA.SaveChangesAsync());
-            Assert.Contains("block predicate", exRole.InnerException?.Message ?? exRole.Message, StringComparison.OrdinalIgnoreCase);
+            SqlExceptionAssert.AssertBlockPredicateViolation(exRole);
         }
 
         // 3. Act & Assert 2: Context scoped to Tenant A attempts to INSERT a User for Tenant B
@@ -159,7 +160,7 @@ public class RowLevelSecurityIntegrationTests
             dbContextA.Users.Add(crossUser);
 
             var exUser = await Assert.ThrowsAsync<DbUpdateException>(async () => await dbContextA.SaveChangesAsync());
-            Assert.Contains("block predicate", exUser.InnerException?.Message ?? exUser.Message, StringComparison.OrdinalIgnoreCase);
+            SqlExceptionAssert.AssertBlockPredicateViolation(exUser);
         }
     }
 
@@ -325,6 +326,6 @@ public class RowLevelSecurityIntegrationTests
         ";
 
         var ex = await Assert.ThrowsAnyAsync<DbException>(async () => await cmd.ExecuteNonQueryAsync());
-        Assert.Contains("CK_CashRegisters_BranchId_NotEmpty", ex.Message, StringComparison.OrdinalIgnoreCase);
+        SqlExceptionAssert.AssertConstraintViolation(ex, "CK_CashRegisters_BranchId_NotEmpty");
     }
 }
