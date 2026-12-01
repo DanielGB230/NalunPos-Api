@@ -1,3 +1,4 @@
+using Pos.Application.Tests.Support;
 using Pos.Application.Tests.Support.Fakes;
 using Pos.Application.Authentication.Commands.Login;
 using Pos.Application.Common.Options;
@@ -480,10 +481,9 @@ public class LoginCommandHandlerTests
     {
         // Arrange
         var user = CreateActiveTenantUser("locked@tenant.com", "Password123!");
-        user.RecordFailedLogin(
+        user.WithLockout(
             _loginLockoutOptions.MaxFailedAttempts,
-            _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(10),
-            _timeProvider);
+            _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(10));
 
         var command = new LoginCommand("locked@tenant.com", "Password123!");
 

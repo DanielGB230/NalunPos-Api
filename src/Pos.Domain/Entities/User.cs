@@ -155,41 +155,6 @@ public class User : AggregateRoot<Guid>, IOptionalTenantOwnedEntity
             UpdatedAtUtc.Value));
     }
 
-    /// <summary>
-    /// Registra el estado de bloqueo progresivo resultante de un intento fallido.
-    /// La persistencia atómica en producción la realiza <c>ILoginLockoutStore</c>;
-    /// este método mantiene la transición canónica del agregado y permite probarla aislada.
-    /// </summary>
-    public void RecordFailedLogin(int failedLoginAttempts, DateTime? lockoutEndUtc, TimeProvider timeProvider)
-    {
-        ArgumentNullException.ThrowIfNull(timeProvider);
-        if (failedLoginAttempts < 0)
-        {
-            throw new DomainException("El número de intentos fallidos no puede ser negativo.");
-        }
-
-        if (lockoutEndUtc.HasValue && failedLoginAttempts == 0)
-        {
-            throw new DomainException("Un bloqueo requiere al menos un intento fallido.");
-        }
-
-        FailedLoginAttempts = failedLoginAttempts;
-        LockoutEndUtc = lockoutEndUtc;
-        UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
-    }
-
-    /// <summary>
-    /// Reinicia el estado de bloqueo tras un inicio de sesión exitoso.
-    /// </summary>
-    public void RecordSuccessfulLogin(TimeProvider timeProvider)
-    {
-        ArgumentNullException.ThrowIfNull(timeProvider);
-
-        FailedLoginAttempts = 0;
-        LockoutEndUtc = null;
-        UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
-    }
-
     public void Activate(TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);

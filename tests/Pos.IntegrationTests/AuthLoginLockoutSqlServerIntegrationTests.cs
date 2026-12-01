@@ -163,6 +163,44 @@ public class AuthLoginLockoutSqlServerIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SuccessfulLogin_WithoutPreviousLockoutState_ShouldNotWriteTheUserRow()
+    {
+        var user = await ProvisionTenantUserAsync("no-write");
+        // Valor centinela para detectar cualquier escritura (incluido UpdatedAtUtc) sin cambios reales.
+        var untouchedUpdatedAtUtc = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        await SetUpdatedAtUtcAsync(user.Id, untouchedUpdatedAtUtc);
+
+        using var client = CreateClient("10.241.0.9");
+        var success = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(user.Email, Password));
+
+        Assert.Equal(HttpStatusCode.OK, success.StatusCode);
+        var row = await ReadUserRowAsync(user.Id);
+        Assert.Equal(0, row.FailedAttempts);
+        Assert.Null(row.LockoutEndUtc);
+        Assert.Equal(untouchedUpdatedAtUtc, row.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public async Task SuccessfulLogin_WithPreviousFailedAttempts_ShouldResetAndTouchUpdatedAtUtc()
+    {
+        var user = await ProvisionTenantUserAsync("reset-write");
+        using var client = CreateClient("10.241.0.10");
+
+        await SendFailedAttemptsAsync(client, user.Email, MaxFailedAttempts - 3);
+
+        _timeProvider.Advance(TimeSpan.FromHours(1));
+        DateTime expectedUpdatedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
+
+        var success = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(user.Email, Password));
+
+        Assert.Equal(HttpStatusCode.OK, success.StatusCode);
+        var row = await ReadUserRowAsync(user.Id);
+        Assert.Equal(0, row.FailedAttempts);
+        Assert.Null(row.LockoutEndUtc);
+        Assert.Equal(expectedUpdatedAtUtc, row.UpdatedAtUtc);
+    }
+
+    [Fact]
     public async Task LockoutDuration_ShouldGrowAndBeCapped()
     {
         var user = await ProvisionTenantUserAsync("growth");
@@ -291,6 +329,26 @@ public class AuthLoginLockoutSqlServerIntegrationTests : IAsyncLifetime
             .AsNoTracking()
             .SingleAsync(u => u.Id == userId);
         return (user.FailedLoginAttempts, user.LockoutEndUtc);
+    }
+
+    private async Task<(int FailedAttempts, DateTime? LockoutEndUtc, DateTime? UpdatedAtUtc)> ReadUserRowAsync(Guid userId)
+    {
+        await using var db = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true);
+        var user = await db.Users
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleAsync(u => u.Id == userId);
+        return (user.FailedLoginAttempts, user.LockoutEndUtc, user.UpdatedAtUtc);
+    }
+
+    private async Task SetUpdatedAtUtcAsync(Guid userId, DateTime updatedAtUtc)
+    {
+        await using var db = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE [dbo].[Users]
+            SET [UpdatedAtUtc] = {updatedAtUtc}
+            WHERE [Id] = {userId};
+            """);
     }
 
     private async Task<TimeSpan> ReadRemainingLockoutAsync(Guid userId)
