@@ -1,5 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Pos.Api.Options;
 
 namespace Pos.Api.Extensions;
@@ -7,15 +9,15 @@ namespace Pos.Api.Extensions;
 public static class ForwardedHeadersExtensions
 {
     /// <summary>
-    /// Configura UseForwardedHeaders con proxies/redes conocidas desde configuración.
+    /// Configura UseForwardedHeaders con proxies/redes conocidas desde las opciones ya validadas.
     /// Fail-closed: sin configuración, solo se confía en loopback (127.0.0.1, ::1).
     /// NUNCA se limpian KnownProxies/KnownIPNetworks — eso abriría la IP-spoofing total.
     /// </summary>
     public static WebApplication UseCustomForwardedHeaders(this WebApplication app)
     {
-        var settings = app.Configuration
-            .GetSection(ForwardedHeadersSettings.SectionName)
-            .Get<ForwardedHeadersSettings>() ?? new ForwardedHeadersSettings();
+        var settings = app.Services
+            .GetRequiredService<IOptions<ForwardedHeadersSettings>>()
+            .Value;
 
         var options = new ForwardedHeadersOptions
         {
@@ -27,19 +29,13 @@ public static class ForwardedHeadersExtensions
         // Agregar proxies individuales conocidos desde configuración
         foreach (var proxyIp in settings.KnownProxies)
         {
-            if (IPAddress.TryParse(proxyIp, out var address))
-            {
-                options.KnownProxies.Add(address);
-            }
+            options.KnownProxies.Add(IPAddress.Parse(proxyIp));
         }
 
         // Agregar redes conocidas (CIDR) desde configuración — usar KnownIPNetworks (.NET 10)
         foreach (var cidr in settings.KnownNetworks)
         {
-            if (System.Net.IPNetwork.TryParse(cidr, out var network))
-            {
-                options.KnownIPNetworks.Add(network);
-            }
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
         }
 
         app.UseForwardedHeaders(options);

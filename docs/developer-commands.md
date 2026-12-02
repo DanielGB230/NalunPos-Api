@@ -136,6 +136,30 @@ dotnet test tests/Pos.IntegrationTests
 dotnet run --project src/Pos.Api --launch-profile "https"
 ```
 
+### Probar HTTPS Local con Certificado de Desarrollo (Gratuito, sin tocar CI)
+El perfil `https` escucha en `https://localhost:7232` y `http://localhost:5073`. El certificado
+de desarrollo de .NET es gratuito y sólo afecta al almacén de certificados del usuario.
+
+```powershell
+# 1. Comprobar y confiar en el certificado de desarrollo (sólo la primera vez)
+dotnet dev-certs https --check
+dotnet dev-certs https --trust
+
+# 2. Arrancar la API con el perfil HTTPS
+dotnet run --project src/Pos.Api --launch-profile "https"
+
+# 3. Verificar el endpoint de salud (curl.exe incluido en Windows)
+curl.exe https://localhost:7232/health/live
+```
+
+- Si el certificado aún no es de confianza, `curl.exe -k https://localhost:7232/health/live`
+  permite comprobar el endpoint sin validar la cadena.
+- `--trust` no modifica el repositorio ni el pipeline: el CI sigue usando HTTP/TestServer y no
+  ejecuta `dotnet dev-certs`.
+- Para simular un proxy inverso en local, configure
+  `ForwardedHeaders__KnownProxies__0=127.0.0.1` y envíe `X-Forwarded-For` /
+  `X-Forwarded-Proto`. Sin esa configuración, la API ignora ambas cabeceras (fail-closed).
+
 ---
 
 ## 4. Gobernanza del Contrato OpenAPI y Detección de Deriva (ADR 0024)

@@ -23,6 +23,13 @@ builder.Services.AddCustomApiVersioning();
 // 3. Rate Limiting Nativo (.NET 10)
 builder.Services.AddCustomRateLimiting(builder.Configuration);
 
+// 3b. ForwardedHeaders: proxies/redes conocidas validadas al arranque (F1.I.2, ADR 0037).
+//     Las entradas mal formadas abortan el host; en Production sin proxies/redes se advierte.
+builder.Services.AddSingleton<IValidateOptions<ForwardedHeadersSettings>, ForwardedHeadersOptionsValidator>();
+builder.Services.AddOptions<ForwardedHeadersSettings>()
+    .Bind(builder.Configuration.GetSection(ForwardedHeadersSettings.SectionName))
+    .ValidateOnStart();
+
 // 4. Inyección de dependencias de capas Clean Architecture (Application + Infrastructure)
 builder.Services
     .AddApplicationServices()
@@ -149,12 +156,15 @@ if (app.Environment.IsDevelopment())
                .WithTheme(ScalarTheme.Purple);
     }).AllowAnonymous();
 }
-else
+
+// Transporte seguro sólo en Production (F1.I.2, ADR 0037). ForwardedHeaders ya se ejecutó
+// arriba, de modo que X-Forwarded-Proto se respeta antes de HSTS y de la redirección HTTPS.
+if (app.Environment.IsProduction())
 {
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
