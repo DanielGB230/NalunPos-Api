@@ -75,7 +75,9 @@ y cualquier entorno arbitrario lo heredan activo desde `appsettings.json` (secur
 (`appsettings.Development.json` y `CustomWebApplicationFactory`). Un entorno nuevo no queda
 silenciosamente sin HTTPS por no llamarse "Production". `ForwardedHeaders` se ejecuta antes,
 por lo que `X-Forwarded-Proto: https` evita una redirección innecesaria detrás de un proxy TLS
-y `X-Forwarded-Proto: http` sí redirige.
+y `X-Forwarded-Proto: http` sí redirige. El bloque se encapsula en la extensión
+`UseTransportSecurity` (mismo patrón que `UseCustomForwardedHeaders`) para que `Program.cs`
+sólo componga el pipeline; la extensión no tiene validador propio ni `ValidateOnStart`.
 
 ### 5. HTTPS local sin tocar CI
 

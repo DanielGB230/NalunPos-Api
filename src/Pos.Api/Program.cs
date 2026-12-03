@@ -31,10 +31,10 @@ builder.Services.AddOptions<ForwardedHeadersSettings>()
     .ValidateOnStart();
 
 // 3c. Transporte HTTP: HSTS y redirección HTTPS gobernados por un flag explícito
-//     (F1.I.2.b, ADR 0037). El valor seguro por defecto es true.
+//     (F1.I.2.b, ADR 0037). El valor seguro por defecto es true. Sin validador propio:
+//     no se programa ValidateOnStart.
 builder.Services.AddOptions<TransportSettings>()
-    .Bind(builder.Configuration.GetSection(TransportSettings.SectionName))
-    .ValidateOnStart();
+    .Bind(builder.Configuration.GetSection(TransportSettings.SectionName));
 
 // 4. Inyección de dependencias de capas Clean Architecture (Application + Infrastructure)
 builder.Services
@@ -167,15 +167,7 @@ if (app.Environment.IsDevelopment())
 // del nombre del entorno: cualquier entorno con el flag activo emite HSTS y redirige.
 // ForwardedHeaders ya se ejecuta arriba, de modo que X-Forwarded-Proto se respeta antes
 // de HSTS y de la redirección HTTPS.
-var transportSettings = app.Services
-    .GetRequiredService<IOptions<TransportSettings>>()
-    .Value;
-
-if (transportSettings.RequireHttps)
-{
-    app.UseHsts();
-    app.UseHttpsRedirection();
-}
+app.UseTransportSecurity();
 
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
