@@ -78,11 +78,35 @@ public class ForwardedHeadersStartupIntegrationTests
 
         _ = factory.CreateClient();
 
-        provider.Entries.Should().Contain(entry =>
+        var warnings = provider.Entries
+            .Where(entry =>
+                entry.Level == LogLevel.Warning &&
+                entry.Category.Contains("ForwardedHeaders", StringComparison.Ordinal))
+            .ToList();
+
+        warnings.Should().ContainSingle();
+        warnings[0].Message.Should()
+            .Contain("KnownProxies")
+            .And.Contain("KnownNetworks");
+    }
+
+    [Fact]
+    public void Production_DoesNotLogForwardedHeadersWarning_WhenKnownProxiesAreConfigured()
+    {
+        var provider = new CapturingLoggerProvider();
+
+        using var factory = CreateFactory("Production", builder =>
+        {
+            builder.UseSetting("ForwardedHeaders:KnownProxies:0", "10.0.0.1");
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton<ILoggerProvider>(provider));
+        });
+
+        _ = factory.CreateClient();
+
+        provider.Entries.Should().NotContain(entry =>
             entry.Level == LogLevel.Warning &&
-            entry.Category.Contains("ForwardedHeaders", StringComparison.Ordinal) &&
-            entry.Message.Contains("KnownProxies", StringComparison.Ordinal) &&
-            entry.Message.Contains("KnownNetworks", StringComparison.Ordinal));
+            entry.Category.Contains("ForwardedHeaders", StringComparison.Ordinal));
     }
 
     [Fact]

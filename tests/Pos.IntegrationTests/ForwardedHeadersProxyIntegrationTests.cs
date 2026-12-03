@@ -54,7 +54,7 @@ public class ForwardedHeadersProxyIntegrationTests
         using var factory = CreateFactory(knownProxyIp: RemoteIp);
         using var client = factory.CreateClient();
 
-        for (int attempt = 0; attempt < 5; attempt++)
+        for (int attempt = 0; attempt < CustomWebApplicationFactory.AuthPolicyPermitLimit; attempt++)
         {
             using var request = CreateLoginRequest("203.0.113.10");
             var response = await client.SendAsync(request);
@@ -76,7 +76,7 @@ public class ForwardedHeadersProxyIntegrationTests
         using var factory = CreateFactory(knownProxyIp: UnknownProxyIp);
         using var client = factory.CreateClient();
 
-        for (int attempt = 0; attempt < 5; attempt++)
+        for (int attempt = 0; attempt < CustomWebApplicationFactory.AuthPolicyPermitLimit; attempt++)
         {
             using var request = CreateLoginRequest($"203.0.113.{attempt + 10}");
             var response = await client.SendAsync(request);

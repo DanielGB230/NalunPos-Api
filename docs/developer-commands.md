@@ -159,6 +159,11 @@ curl.exe https://localhost:7232/health/live
 - Para simular un proxy inverso en local, configure
   `ForwardedHeaders__KnownProxies__0=127.0.0.1` y envíe `X-Forwarded-For` /
   `X-Forwarded-Proto`. Sin esa configuración, la API ignora ambas cabeceras (fail-closed).
+- `Transport:RequireHttps` es `true` por defecto en `appsettings.json`; Development lo
+  desactiva en `appsettings.Development.json` para permitir HTTP local. Si ejecuta la API
+  fuera de Development sin proxy conocido, mantenga el flag activo y declare el proxy en
+  `ForwardedHeaders__KnownProxies__0` para que `X-Forwarded-Proto: https` evite un bucle de
+  redirección: la API vería HTTP y redirigiría a HTTPS detrás de un proxy TLS.
 
 ---
 

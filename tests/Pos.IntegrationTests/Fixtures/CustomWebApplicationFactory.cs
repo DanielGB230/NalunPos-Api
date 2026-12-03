@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -13,6 +14,12 @@ namespace Pos.IntegrationTests.Fixtures;
 
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 {
+    /// <summary>
+    /// Límite de <c>AuthPolicy</c> usado por la fábrica de pruebas. Las pruebas que agotan la
+    /// cuota deben leer esta constante en lugar de repetir el número.
+    /// </summary>
+    public const int AuthPolicyPermitLimit = 5;
+
     private readonly string _environment;
 
     public CustomWebApplicationFactory()
@@ -30,6 +37,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
+
+        // Sólo Testing desactiva el transporte HTTPS por defecto; Production, Staging y
+        // cualquier otro entorno conservan el valor seguro de appsettings.json.
+        if (string.Equals(_environment, "Testing", StringComparison.Ordinal))
+        {
+            builder.UseSetting("Transport:RequireHttps", "false");
+        }
+
         builder.UseSetting("ConnectionStrings:DefaultConnection", "");
         builder.UseSetting("SuperAdminSettings:Email", "superadmin@test.com");
         builder.UseSetting("SuperAdminSettings:Password", "TestPassword123!");
@@ -39,7 +54,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
         builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
         builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
-        builder.UseSetting("RateLimiting:AuthPolicy:PermitLimit", "5");
+        builder.UseSetting(
+            "RateLimiting:AuthPolicy:PermitLimit",
+            AuthPolicyPermitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:AuthPolicy:WindowMinutes", "1");
         builder.UseSetting("RateLimiting:AuthPolicy:QueueLimit", "0");
         builder.UseSetting("RateLimiting:PosCheckoutPolicy:PermitLimit", "5");
