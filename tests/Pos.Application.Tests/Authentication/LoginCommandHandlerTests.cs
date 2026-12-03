@@ -461,6 +461,25 @@ public class LoginCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenPasswordHasherThrowsInfrastructureException_PropagatesAndDoesNotRegisterFailedAttempt()
+    {
+        // Arrange: el hasher falla por infraestructura, no por contraseña incorrecta.
+        var user = CreateActiveTenantUser("hasher-failure@tenant.com", "RightPassword!");
+        _passwordHasher.VerifyException = new SimulatedInfrastructureException("fallo simulado de derivación");
+        var command = new LoginCommand("hasher-failure@tenant.com", "AnyPassword!");
+
+        // Act
+        var exception = await Assert.ThrowsAsync<SimulatedInfrastructureException>(
+            () => _handler.HandleAsync(command, CancellationToken.None));
+
+        // Assert: se propaga y NUNCA se contabiliza como intento fallido.
+        Assert.Equal("fallo simulado de derivación", exception.Message);
+        Assert.Same(user.PasswordHash, Assert.Single(_passwordHasher.VerifyCalls));
+        Assert.Empty(_loginLockoutStore.FailedAttempts);
+        Assert.Empty(_loginLockoutStore.Resets);
+    }
+
+    [Fact]
     public async Task HandleAsync_WithValidCredentials_ShouldResetLoginLockoutState()
     {
         // Arrange
@@ -541,5 +560,23 @@ public class LoginCommandHandlerTests
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorType.Unauthorized, result.Error.Type);
         Assert.Equal("Credenciales de acceso inválidas.", result.Error.Message);
+    }
+
+    /// <summary>Falla de infraestructura simulada (no reservada por el runtime).</summary>
+    private sealed class SimulatedInfrastructureException : Exception
+    {
+        public SimulatedInfrastructureException()
+        {
+        }
+
+        public SimulatedInfrastructureException(string message)
+            : base(message)
+        {
+        }
+
+        public SimulatedInfrastructureException(string message, Exception innerException)
+            : base(message, innerException)
+        {
+        }
     }
 }

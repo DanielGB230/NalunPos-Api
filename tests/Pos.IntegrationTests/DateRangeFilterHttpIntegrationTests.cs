@@ -276,6 +276,18 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
         return saPayload;
     }
 
+    private static async Task AssertStatusAsync(
+        HttpStatusCode expected,
+        HttpResponseMessage response,
+        string step)
+    {
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.True(
+            response.StatusCode == expected,
+            $"{step}: se esperaba {(int)expected} ({expected}), se obtuvo " +
+            $"{(int)response.StatusCode} ({response.StatusCode}). Cuerpo de la respuesta: {body}");
+    }
+
     private async Task<SeededTenant> ProvisionTenantWithDateRangeDataAsync()
     {
         var saPayload = await CreateAndLoginSuperAdminAsync();
@@ -288,7 +300,7 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
             "/api/v1/platform/tenants",
             new CreateTenantRequest($"Empresa DateRange {unique}", $"TAX-DR-{unique}", tenantAdminEmail, tenantPassword));
 
-        Assert.Equal(HttpStatusCode.Created, createTenantResponse.StatusCode);
+        await AssertStatusAsync(HttpStatusCode.Created, createTenantResponse, "crear tenant");
         Guid tenantId = await createTenantResponse.Content.ReadFromJsonAsync<Guid>();
         Assert.NotEqual(Guid.Empty, tenantId);
 
@@ -296,13 +308,13 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
         var activateResp = await superAdminClient.PatchAsJsonAsync(
             $"/api/v1/platform/tenants/{tenantId}/status",
             new ChangeStatusRequest(true));
-        Assert.Equal(HttpStatusCode.OK, activateResp.StatusCode);
+        await AssertStatusAsync(HttpStatusCode.OK, activateResp, "activar tenant");
 
         using var anonymousClient = CreateClient();
         var loginResponse = await anonymousClient.PostAsJsonAsync(
             "/api/v1/auth/login",
             new LoginRequest(tenantAdminEmail, tenantPassword));
-        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        await AssertStatusAsync(HttpStatusCode.OK, loginResponse, "login tenant-admin");
         var loginPayload = await loginResponse.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.NotNull(loginPayload);
         Assert.Equal(tenantId, loginPayload.TenantId);

@@ -18,12 +18,28 @@ public class PasswordHasher : IPasswordHasher
     private const int Iterations = 3;
     private const int MemorySize = 65536; // 64 MB
 
+    private readonly Func<string, byte[], byte[]> _keyDerivation;
+
+    public PasswordHasher()
+        : this(KeyDerivation)
+    {
+    }
+
+    /// <summary>
+    /// Seam interno exclusivo para pruebas: permite inyectar una derivación que falle de forma
+    /// determinista y comprobar que la excepción se propaga. No forma parte de la API pública.
+    /// </summary>
+    internal PasswordHasher(Func<string, byte[], byte[]> keyDerivation)
+    {
+        _keyDerivation = keyDerivation ?? throw new ArgumentNullException(nameof(keyDerivation));
+    }
+
     public string HashPassword(string password)
     {
         ArgumentNullException.ThrowIfNull(password);
 
         byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
-        byte[] hash = KeyDerivation(password, salt);
+        byte[] hash = _keyDerivation(password, salt);
 
         string saltBase64 = Convert.ToBase64String(salt);
         string hashBase64 = Convert.ToBase64String(hash);
@@ -51,15 +67,27 @@ public class PasswordHasher : IPasswordHasher
                 byte[] salt = Convert.FromBase64String(parts[4]);
                 byte[] expectedHash = Convert.FromBase64String(parts[5]);
 
-                byte[] computedHash = KeyDerivation(password, salt);
+                byte[] computedHash = _keyDerivation(password, salt);
 
                 return CryptographicOperations.FixedTimeEquals(computedHash, expectedHash);
             }
 
             return BCrypt.Net.BCrypt.Verify(password, passwordHash);
         }
-        catch
+        catch (FormatException)
         {
+            // Hash Argon2 con base64 inválido en salt o hash.
+            return false;
+        }
+        catch (BCrypt.Net.SaltParseException)
+        {
+            // Hash BCrypt con formato/versión de salt inválido.
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            // Hash BCrypt truncado o con parámetros fuera de rango (incluye
+            // ArgumentOutOfRangeException y ArgumentNullException).
             return false;
         }
     }
