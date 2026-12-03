@@ -183,3 +183,18 @@ Todas las decisiones estructurales están documentadas en `docs/architecture/adr
 24. [ADR 0024: Snapshot Determinista del Contrato OpenAPI v1 y Gobernanza](adr/0024-openapi-contract-snapshot-and-governance.md)
 25. [ADR 0025: Separación de Permisos de Plataforma, Catálogo Canónico SuperAdmin y Tipado de Estado de Tenants en el Contrato](adr/0025-separacion-permisos-plataforma-catalogo-superadmin-y-contrato-status.md)
 26. [ADR 0026: Contrato de Tiempo — Instantes UTC con Sufijo `Z`, Regla de Nombres y Persistencia Fail-Closed](adr/0026-contrato-de-tiempo-utc-y-nombres-fail-closed.md)
+
+### Fase 5 — Tenancy, autenticación y operación
+
+27. [ADR 0027: Ciclo de Vida del Tenant — Transiciones de Estado, Autorización y Deuda de Enforcement](adr/0027-ciclo-de-vida-tenant-transiciones-estado-y-deuda-enforcement.md)
+28. [ADR 0028: Control de acceso por estado de tenant (login y petición)](adr/0028-control-de-acceso-por-estado-de-tenant-login-y-peticion.md)
+29. [ADR 0029: Vigencia del access token: fuente única y duración configurable](adr/0029-vigencia-access-token-fuente-unica.md)
+30. [ADR 0030: Refresh Tokens Rotativos con Cookie HttpOnly y Detección de Reuso por Familia](adr/0030-refresh-tokens-rotativos-cookie-httponly.md)
+31. [ADR 0031: Ventana de Tolerancia en la Rotación de Refresh Tokens](adr/0031-ventana-tolerancia-rotacion-refresh-token.md)
+32. [ADR 0032: Política de Limpieza de la Cookie de Refresh](adr/0032-politica-limpieza-cookie-refresh.md)
+33. [ADR 0033: Vigencia Absoluta de la Familia y Purga de Refresh Tokens](adr/0033-vigencia-absoluta-y-purga-refresh-tokens.md)
+34. [ADR 0034: Revocación de Sesiones al Cambiar el Estado del Usuario](adr/0034-revocacion-sesiones-cambio-estado-usuario.md)
+35. [ADR 0035: CORS desarrollo y validación de orígenes](adr/0035-cors-desarrollo-y-validacion-origenes.md)
+36. [ADR 0036: Aserciones de errores de SQL Server por número, independientes del idioma](adr/0036-aserciones-errores-sql-server-por-numero.md)
+37. [ADR 0037: Proxy inverso, IP real y transporte HTTPS](adr/0037-proxy-inverso-ip-real-y-transporte-https.md)
+38. [ADR 0038: Recuperación de contraseña, canal de correo y MFA](adr/0038-recuperacion-contrasena-correo-y-mfa.md)
