@@ -11,8 +11,8 @@ public record GetSalesRequest : PaginationRequest
 public record CreateSaleRequest(
     string ReceiptNumber,
     Guid SessionId,
-    Guid? CustomerId,
     List<CreateSaleItemRequest> Items,
+    Guid? CustomerId = null,
     decimal TaxRatePercentage = 0m,
     string Currency = "USD"
 );

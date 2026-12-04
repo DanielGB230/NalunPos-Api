@@ -5,6 +5,12 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: "Repeticiones de la suite de integración (1 por defecto; 30 para el criterio de estabilidad de F1.J.0)."
+        required: false
+        default: "1"
 
 env:
   MSSQL_SA_PASSWORD: "Your_password123!"
@@ -82,4 +88,12 @@ jobs:
         env:
           IntegrationTests__ConnectionString: ${{ env.SQL_CONNECTION_STRING_INTEGRATION }}
           IntegrationTests__SkipEnsureDeleted: "true"
-        run: dotnet test tests/Pos.IntegrationTests/Pos.IntegrationTests.csproj -c Release --no-build --verbosity normal
+          INTEGRATION_REPEAT: ${{ inputs.repeat || '1' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 "$INTEGRATION_REPEAT"); do
+            echo "::group::Integration suite run $i of $INTEGRATION_REPEAT"
+            dotnet test tests/Pos.IntegrationTests/Pos.IntegrationTests.csproj -c Release --no-build --verbosity normal
+            echo "::endgroup::"
+          done

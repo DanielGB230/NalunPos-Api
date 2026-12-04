@@ -5,6 +5,7 @@ using Pos.Application.Common.Options;
 using Pos.Domain.Common;
 using Pos.Domain.Enums;
 using Pos.Domain.Interfaces;
+using Pos.Domain.ValueObjects;
 
 namespace Pos.Application.Authentication.Commands.Login;
 
@@ -113,6 +114,16 @@ public class LoginCommandHandler : ICommandHandler<LoginCommand, Result<LoginRes
                 // No se emite token; se devuelve el error de denegación con su código estable.
                 return Result.Fail<LoginResponse>(accessError);
             }
+        }
+
+        // ── Rehash transparente si el coste almacenado es inferior al vigente ──
+        // Ocurre solo tras un login plenamente autorizado y antes de emitir el refresh token:
+        // el usuario está rastreado por el DbContext de la petición e IssueAsync persiste
+        // ambos cambios en el mismo SaveChanges (misma transacción implícita).
+        if (_passwordHasher.NeedsRehash(user.PasswordHash))
+        {
+            string rehashedPassword = _passwordHasher.HashPassword(command.Password);
+            user.UpdatePassword(new PasswordHash(rehashedPassword), _timeProvider);
         }
 
         AccessTokenResult accessToken = _tokenGenerator.GenerateToken(user, roleName);

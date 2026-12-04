@@ -2,6 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-19
+- **Actualización:** 2026-12-04 — F1.J.0: `POST /auth/refresh` pasa a una política de rate limiting propia (`RefreshPolicy`); valores y justificación en §3.1.
 - **Contexto:** Implementación de F1.G para completar el sistema de autenticación con refresh tokens rotativos, cookie HttpOnly `nalunpos_rt`, endpoints `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, y migración del modelo de datos.
 
 ## Decisión
@@ -27,9 +28,20 @@
 | Endpoint | Auth | Descripción |
 |---|---|---|
 | `POST /api/v1/auth/login` | `AllowAnonymous` + RateLimit `AuthPolicy` | Credenciales → 200 `LoginResponse` + cookie `nalunpos_rt` |
-| `POST /api/v1/auth/refresh` | `AllowAnonymous` + RateLimit `AuthPolicy` | Lee cookie → **valida usuario/rol/tenant fail-closed** → rota token → 200 `LoginResponse` + nueva cookie; 403/401 + limpieza cookie si usuario inactivo, tenant suspendido/inexistente; 401 + revocación familia si reuso; 401 si token inválido/expirado |
+| `POST /api/v1/auth/refresh` | `AllowAnonymous` + RateLimit `RefreshPolicy` | Lee cookie → **valida usuario/rol/tenant fail-closed** → rota token → 200 `LoginResponse` + nueva cookie; 403/401 + limpieza cookie si usuario inactivo, tenant suspendido/inexistente; 401 + revocación familia si reuso; 401 si token inválido/expirado |
 | `POST /api/v1/auth/logout` | `AllowAnonymous` + RateLimit `AuthPolicy` | Revoca token de cookie (si existe) → borra cookie → 204 idempotente |
 | `GET /api/v1/auth/me` | `Authorize` | Resuelve identidad desde claims JWT → 200 `CurrentUserResponse` (`userId`, `roleId`, `role`, `email`, `fullName`, `tenantId`); 401 si claims incompletos/inconsistentes (fail-closed ADR 0023) |
+
+#### 3.1 Rate limiting de autenticación (F1.J.0)
+
+`refresh` tiene una política **propia** (`RefreshPolicy`, particionada por IP) separada de `AuthPolicy` (login/logout, también por IP). Compartir una sola cuota obligaba a elegir entre dos riesgos opuestos: si se dimensionaba para el refresco automático, quedaba demasiado holgada para frenar la fuerza bruta de credenciales; si se dimensionaba para el login, el tráfico legítimo de refresco la agotaba.
+
+| Política | Endpoints | Producción | Testing | Justificación |
+|---|---|---|---|---|
+| `AuthPolicy` | `login`, `logout` | 10/min por IP | 5/min | Superficie de adivinación de credenciales; `logout` comparte cuota porque es idempotente y barato. |
+| `RefreshPolicy` | `refresh` | 30/min por IP | 4/min | Renovación silenciosa: una pestaña o cliente puede refrescar al expirar el access token, y varias sesiones pueden compartir IP (NAT). 30/min absorbe ese patrón sin abrir una vía de fuerza bruta sobre el token opaco. |
+
+Las pruebas de integración usan valores deliberadamente distintos (`AuthPolicy=5`, `RefreshPolicy=4`) y verifican que agotar una cuota **no** bloquea la otra, en ambos sentidos. Un 429 siempre es `application/problem+json` con `Retry-After` (ADR 0037).
 
 ### 4. Modelo de Datos (`RefreshTokens`)
 ```sql

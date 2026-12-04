@@ -21,9 +21,9 @@ public record CreateProductRequest(
 
 public record UpdateProductRequest(
     string Name,
-    string? Description,
-    string? Barcode,
-    Guid CategoryId
+    Guid CategoryId,
+    string? Description = null,
+    string? Barcode = null
 );
 
 public record UpdateProductPriceRequest(

@@ -9,6 +9,14 @@ public class RateLimitingOptions
     [Required]
     public PolicyOptions AuthPolicy { get; set; } = new() { PermitLimit = 10, WindowMinutes = 1 };
 
+    /// <summary>
+    /// Política propia de <c>POST /auth/refresh</c>. Se separa de <see cref="AuthPolicy"/>
+    /// (login/logout) para que agotar los intentos de credenciales no bloquee la renovación
+    /// automática de sesiones, ni viceversa. Ver ADR 0030.
+    /// </summary>
+    [Required]
+    public PolicyOptions RefreshPolicy { get; set; } = new() { PermitLimit = 30, WindowMinutes = 1 };
+
     [Required]
     public SlidingPolicyOptions PosCheckoutPolicy { get; set; } = new() { PermitLimit = 120, WindowMinutes = 1, SegmentsPerWindow = 6 };
 

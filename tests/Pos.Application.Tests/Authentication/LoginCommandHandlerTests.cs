@@ -562,6 +562,100 @@ public class LoginCommandHandlerTests
         Assert.Equal("Credenciales de acceso inválidas.", result.Error.Message);
     }
 
+    [Fact]
+    public async Task HandleAsync_WhenStoredHashNeedsRehash_RehashesWithCurrentPolicyBeforeIssuingToken()
+    {
+        // Arrange: hash histórico con coste inferior. El handler debe recalcularlo con la
+        // política vigente tras verificar la contraseña, antes de emitir el refresh token,
+        // para que ambos cambios se persistan en el mismo SaveChanges.
+        var user = CreateActiveTenantUser("rehash@tenant.com", "Password123!");
+        var originalHash = user.PasswordHash;
+        _passwordHasher.HashCalls.Clear();
+        _passwordHasher.NeedsRehashResult = true;
+        string? hashObservedAtIssue = null;
+        _refreshTokenStore.OnIssue = _ => hashObservedAtIssue = user.PasswordHash.Value;
+
+        var command = new LoginCommand("rehash@tenant.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Same(originalHash, Assert.Single(_passwordHasher.NeedsRehashCalls));
+        Assert.Same(originalHash, Assert.Single(_passwordHasher.VerifyCalls));
+        Assert.Equal("Password123!", Assert.Single(_passwordHasher.HashCalls));
+        Assert.NotSame(originalHash, user.PasswordHash);
+        Assert.Equal("HASHED_Password123!", user.PasswordHash.Value);
+        Assert.Equal("HASHED_Password123!", hashObservedAtIssue);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenStoredHashIsCurrent_DoesNotRehash()
+    {
+        // Arrange
+        var user = CreateActiveTenantUser("current@tenant.com", "Password123!");
+        var originalHash = user.PasswordHash;
+        _passwordHasher.HashCalls.Clear();
+        _passwordHasher.NeedsRehashResult = false;
+
+        var command = new LoginCommand("current@tenant.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Same(originalHash, Assert.Single(_passwordHasher.NeedsRehashCalls));
+        Assert.Empty(_passwordHasher.HashCalls);
+        Assert.Same(originalHash, user.PasswordHash);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WithIncorrectPassword_DoesNotEvaluateOrApplyRehash()
+    {
+        // Arrange: la contraseña es incorrecta; el rehash solo puede decidirse tras un
+        // login exitoso (nunca sobre un intento fallido).
+        var user = CreateActiveTenantUser("no-rehash@tenant.com", "RightPassword!");
+        var originalHash = user.PasswordHash;
+        _passwordHasher.HashCalls.Clear();
+        _passwordHasher.NeedsRehashResult = true;
+
+        var command = new LoginCommand("no-rehash@tenant.com", "WrongPassword!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Empty(_passwordHasher.NeedsRehashCalls);
+        Assert.Empty(_passwordHasher.HashCalls);
+        Assert.Same(originalHash, user.PasswordHash);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTenantIsNotActive_DoesNotRehash()
+    {
+        // Arrange: credenciales correctas pero tenant suspendido. No hay login efectivo,
+        // así que no debe recalcularse ni mutarse el hash almacenado.
+        var user = CreateActiveTenantUser("suspended-rehash@tenant.com", "Password123!");
+        var originalHash = user.PasswordHash;
+        _passwordHasher.HashCalls.Clear();
+        _passwordHasher.NeedsRehashResult = true;
+        _tenantStatusReader.SetStatus(user.TenantId!.Value, TenantStatus.Suspended);
+
+        var command = new LoginCommand("suspended-rehash@tenant.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Empty(_passwordHasher.NeedsRehashCalls);
+        Assert.Empty(_passwordHasher.HashCalls);
+        Assert.Same(originalHash, user.PasswordHash);
+    }
+
     /// <summary>Falla de infraestructura simulada (no reservada por el runtime).</summary>
     private sealed class SimulatedInfrastructureException : Exception
     {

@@ -1,7 +1,10 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Pos.Api.BackgroundServices;
+using Pos.Api.Common;
 using Pos.Api.Extensions;
 using Pos.Api.Middleware;
 using Pos.Api.ModelBinding;
@@ -119,9 +122,49 @@ builder.Services.AddControllers(options =>
         // Contrato de filtros de fecha en query string: instante UTC con offset explícito.
         options.ModelBinderProviders.Insert(0, new UtcInstantModelBinderProvider());
     })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Los errores automáticos de enlace/validación también son ProblemDetails RFC 9457.
+        // Sin esto, los controladores con [Produces(application/json)] (Auth, Warehouses)
+        // devolvían un ProblemDetails con content-type application/json.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var problemDetailsFactory = context.HttpContext.RequestServices
+                .GetRequiredService<ProblemDetailsFactory>();
+            var validationProblemDetails = problemDetailsFactory.CreateValidationProblemDetails(
+                context.HttpContext,
+                context.ModelState);
+
+            // IProblemDetailsService serializa el tipo declarado ProblemDetails: los errores de
+            // ValidationProblemDetails se trasladan a Extensions para no perderlos.
+            var problemDetails = new ProblemDetails
+            {
+                Type = validationProblemDetails.Type,
+                Title = validationProblemDetails.Title,
+                Status = StatusCodes.Status400BadRequest,
+                Detail = validationProblemDetails.Detail,
+                Instance = validationProblemDetails.Instance
+            };
+            if (validationProblemDetails.Errors.Count > 0)
+            {
+                problemDetails.Extensions["errors"] = validationProblemDetails.Errors;
+            }
+
+            return new ProblemDetailsActionResult(problemDetails);
+        };
+    })
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+
+        // Contrato de entrada estricto (F1.J.0). Único punto de configuración para todos
+        // los endpoints [FromBody]:
+        //   - Un campo desconocido no se ignora: el body se rechaza (400).
+        //   - Un parámetro de constructor no nullable y sin valor por defecto es requerido:
+        //     un body `{}` no puede enlazar `false`, `0` o `null` silenciosamente.
+        // Los parámetros nullable o con valor por defecto siguen siendo opcionales por diseño.
+        options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+        options.JsonSerializerOptions.RespectRequiredConstructorParameters = true;
     });
 builder.Services.AddCustomProblemDetails();
 

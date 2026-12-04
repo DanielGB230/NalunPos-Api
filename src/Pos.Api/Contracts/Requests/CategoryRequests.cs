@@ -8,10 +8,10 @@ public record GetCategoriesRequest : PaginationRequest
 
 public record CreateCategoryRequest(
     string Name,
-    string? Description
+    string? Description = null
 );
 
 public record UpdateCategoryRequest(
     string Name,
-    string? Description
+    string? Description = null
 );

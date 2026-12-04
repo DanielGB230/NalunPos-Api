@@ -1,17 +1,17 @@
 # ADR 0038: Recuperación de contraseña, canal de correo y MFA
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado
 - **Fecha:** 2026-12-03
-- **Actualización:** 2026-12-03 — F1.I.3.b (recuperación asistida primero, correo condicionado a dominio propio, política de contraseña y desempate por métricas).
+- **Actualización:** 2026-12-04 — F1.J.0: D1–D7 confirmadas; la fase F1.J.6 (deuda del hasher) queda absorbida y cerrada dentro de F1.J.0.
 - **Contexto:** F1.I.3 (seguridad de autenticación). Resuelve la deuda declarada en ADR 0023 §8.4.
 - **Relaciona:** ADR 0008, ADR 0013, ADR 0014, ADR 0023 §8.4, ADR 0024, ADR 0026, ADR 0028, ADR 0029, ADR 0030, ADR 0033, ADR 0034.
-- **Naturaleza:** decisión documental. Esta tarea **no** introduce código de producción, pruebas, paquetes, migraciones ni cambios en el snapshot OpenAPI.
+- **Naturaleza:** decisión documental. La deuda del hasher se implementó en F1.J.0 (código y pruebas); el resto de esta ADR sigue siendo decisión documental sin cambios de contrato.
 
 ## Decisiones del propietario
 
-Las siguientes son **recomendaciones pendientes de confirmación del propietario**. El propietario puede cambiarlas; si cambia una, deben revisarse las fases y los criterios que dependen de ella.
+Las siete decisiones (**D1–D7**) fueron **confirmadas por el propietario el 2026-12-04**. La columna de alternativa se conserva como registro de lo descartado; un cambio futuro exige revisar las fases y criterios dependientes.
 
-| # | Decisión | Recomendación | Alternativa si no se confirma | Fase |
+| # | Decisión | Decisión confirmada | Alternativa descartada | Fase |
 |---|---|---|---|---|
 | D1 | Primer canal de recuperación | **Flujo asistido por administrador, 100 % gratuito** | Correo desde el inicio, solo si ya existe un dominio propio | F1.J.1 |
 | D2 | Proveedor de correo | Resend como primario y SMTP2GO como respaldo, **condicionado a dominio verificado** | No habilitar correo y quedarse en asistido | F1.J.4 |
@@ -28,7 +28,7 @@ Las siguientes son **recomendaciones pendientes de confirmación del propietario
 3. **MFA:** TOTP (RFC 6238) con códigos de recuperación, obligatorio para `SuperAdmin`, `TenantAdmin` y `Supervisor`.
 4. **Contraseñas:** mínimo de 15 caracteres para autenticación de un solo factor y 8 para cuentas con MFA confirmado, sin reglas de composición.
 5. **Mitigaciones complementarias:** bloqueo por combinación cuenta+IP con umbral global y alertas de intentos.
-6. **Deuda del hasher** documentada y agendada, sin implementarla en esta tarea.
+6. **Deuda del hasher** cerrada en F1.J.0: parseo PHC, derivación con los parámetros del hash y rehash transparente al login. La antigua fase F1.J.6 queda absorbida.
 
 ---
 
@@ -62,7 +62,7 @@ Este ADR cierra ese backlog con una decisión única y fases de implementación.
 | `SuperAdminSettings` | `Email` requerido, `Password` requerido con `MinLength(8)`, `FirstName`/`LastName` con valores por defecto. | El break-glass del `SuperAdmin` usa esta configuración y debe subir a 15. |
 | `SuperAdminSeeder` | Busca el `SuperAdmin` por rol; si la contraseña configurada no coincide con el hash, la rehashea con `UpdatePassword`. **No** reinicia bloqueo ni revoca refresh tokens. | El procedimiento real de recuperación existe, pero hoy deja dos residuos (§2.5.1). |
 | `AuditLog` | `TenantId` no nullable; la identidad de plataforma se audita con `PlatformScope.TenantId` (`Guid.Empty`). | Las alertas y la auditoría de recuperación deben reutilizar ese patrón. |
-| `PasswordHasher` | Argon2id `m=65536`, `t=3`, `p=1`; `Verify` ignora `m`/`t`/`p` del PHC y el `try` de `VerifyPassword` envuelve la derivación. | Deuda registrada en §7; no se corrige aquí. |
+| `PasswordHasher` | Argon2id `m=65536`, `t=3`, `p=1`; desde F1.J.0 `Verify` parsea `m`/`t`/`p`/versión del PHC, deriva con ellos y `NeedsRehash` habilita la rotación transparente. La derivación ya no está dentro del `try` de parseo. | Deuda cerrada en F1.J.0 (§7). |
 
 ### 1.3 El riesgo concreto y el coste del canal
 
@@ -416,7 +416,7 @@ La calibración exacta (umbrales y ventanas) se fija en F1.J.3 con pruebas de co
 3. **Bloqueo cuenta+IP y alertas** (F1.J.3): una vez que existe recuperación y las alertas tienen destinatario.
 4. **Canal de correo** (F1.J.4): solo si existe dominio propio verificado o el propietario aprueba la excepción de coste.
 5. **WebAuthn** (F1.J.5): segunda fase de MFA, opcional.
-6. **Deuda del hasher** (F1.J.6): independiente, puede ejecutarse en paralelo; debe completarse **antes** de subir los parámetros de Argon2id.
+6. **Deuda del hasher** (absorbida por F1.J.0, cerrada el 2026-12-04): parseo PHC, derivación con los parámetros del hash y rehash transparente al login. Ya no bloquea la subida del coste de Argon2id.
 
 Invertir el orden (por ejemplo, activar cuenta+IP antes de la recuperación, o correo antes de MFA) repetiría el riesgo de §8.4 con más superficie de bloqueo o abriría una vía de recuperación sin segundo factor para cuentas privilegiadas.
 
@@ -426,7 +426,7 @@ Invertir el orden (por ejemplo, activar cuenta+IP antes de la recuperación, o c
 
 ### 6.1 Recomendación
 
-Se adopta **recuperación con flujo asistido y token de un solo uso + MFA TOTP obligatorio para roles privilegiados + bloqueo cuenta+IP con alertas + canal de correo condicionado a dominio propio**, en el orden de §5.3. WebAuthn se pospone a F1.J.5. La deuda del hasher se corrige en F1.J.6 sin cambiar el algoritmo.
+Se adopta **recuperación con flujo asistido y token de un solo uso + MFA TOTP obligatorio para roles privilegiados + bloqueo cuenta+IP con alertas + canal de correo condicionado a dominio propio**, en el orden de §5.3. WebAuthn se pospone a F1.J.5. La deuda del hasher se corrigió en F1.J.0 sin cambiar el algoritmo.
 
 ### 6.2 Fases
 
@@ -437,7 +437,7 @@ Se adopta **recuperación con flujo asistido y token de un solo uso + MFA TOTP o
 | **F1.J.3** | Bloqueo cuenta+IP, umbral global, alertas deduplicadas y panel. | F1.J.1 | Pruebas de concurrencia y de no-bloqueo cruzado entre IPs. |
 | **F1.J.4** | `request`, `IEmailSender`, adaptador Resend/SMTP2GO, worker, anti-enumeración, throttling. **Condicionada a dominio verificado.** | F1.J.2 + dominio | Criterios §6.2.1 (correo) completos; entrega real con SPF/DKIM/DMARC verificados. |
 | **F1.J.5** | WebAuthn/passkeys con Fido2 o WebAuthn.Net, previa comparación documentada. | F1.J.2 | Registro y autenticación con al menos un autenticador real; recuperación si se pierde. |
-| **F1.J.6** | Deuda del hasher: parseo separado de derivación, parámetros PHC, `NeedsRehash`. | — | Criterios de §7.3 completos. |
+| **F1.J.6** | **Absorbida por F1.J.0 (cerrada el 2026-12-04).** Deuda del hasher: parseo separado de derivación, parámetros PHC y `NeedsRehash`. | - | Criterios de §7.3 completos y verificados en F1.J.0. |
 
 #### 6.2.1 Criterios de aceptación de recuperación
 
@@ -491,7 +491,7 @@ Se adopta **recuperación con flujo asistido y token de un solo uso + MFA TOTP o
 | Access token vigente tras el reset | Ventana de sesión comprometida | Residuo acotado a 5–120 min (60 por defecto), documentado; revisión posterior. |
 | Cambio de contrato OpenAPI | Ruptura del frontend | Snapshot versionado, despliegue coordinado y pruebas de contrato. |
 | Desfase de reloj | Falsos negativos TOTP | ±1 paso, NTP en servidores y telemetría de fallos. |
-| Deuda del hasher | Falsos negativos al rotar parámetros | F1.J.6 antes de elevar el coste de Argon2id. |
+| Deuda del hasher | Falsos negativos al rotar parámetros | **Cerrada en F1.J.0**; el coste de Argon2id ya puede elevarse con rehash transparente. |
 
 ### 6.4 Regla de desempate por dato medible
 
@@ -505,15 +505,15 @@ Cada decisión abierta se desempata con un dato concreto, medido en la fase indi
 | ¿MFA obligatorio para `Supervisor`? | Tasa de enrolamiento completado en 14 días y tickets de soporte | 14 días después de F1.J.2 | Si el enrolamiento es < 80 %, se revisa la obligatoriedad o se amplía el plazo. |
 | Umbral global 50/15 min | Falsos positivos (bloqueos de titulares) por 1.000 logins | 30 días después de F1.J.3 | Si supera 1 por 1.000, se sube el umbral; si hay ataques sostenidos, se baja. |
 | ¿WebAuthn ahora o después? | Tasa de éxito de passkeys en un piloto de 5 usuarios y coste de soporte | Durante F1.J.5 | Si el piloto no alcanza 80 % de éxito, se mantiene TOTP como principal. |
-| Rehash objetivo de Argon2id | Latencia p95 de verificación en el hardware de producción | F1.J.6 | Si p95 > 250 ms, no se sube el coste. |
+| Rehash objetivo de Argon2id | Latencia p95 de verificación en el hardware de producción | F1.J.0 (mecanismo listo) / medición en producción | Si p95 > 250 ms, no se sube el coste. |
 
 Si el dato no se puede medir en la fecha prevista, la decisión se pospone y se mantiene la opción conservadora (asistido, 15 caracteres, umbral actual, TOTP).
 
 ---
 
-## 7. Deuda del hasher
+## 7. Deuda del hasher (cerrada en F1.J.0)
 
-Esta sección documenta la deuda ya registrada en ADR 0023 y **no** la implementa.
+La deuda registrada en ADR 0023 quedó **cerrada en F1.J.0**. Se conserva el diagnóstico original como contexto y se documenta la corrección implementada.
 
 ### 7.1 Parámetros PHC ignorados
 
@@ -527,15 +527,16 @@ Esta sección documenta la deuda ya registrada en ADR 0023 y **no** la implement
 
 El `try` de `VerifyPassword` captura `FormatException`, `BCrypt.Net.SaltParseException` y `ArgumentException` alrededor de **todo** el bloque, incluida la llamada a `_keyDerivation`. Un fallo real de configuración o de parámetros de Argon2id que se manifieste como `ArgumentException` se confunde con un hash malformado y se devuelve `false`, ocultando un error operativo y produciendo un rechazo de credenciales falso.
 
-### 7.3 Corrección propuesta (F1.J.6)
+### 7.3 Corrección implementada en F1.J.0
 
-1. **Separar parseo de derivación.** Un método puro `TryParsePhc(hash, out parameters, out salt, out expectedHash)` devuelve `false` solo por formato. La derivación se ejecuta **fuera** del `try` de parseo; sus excepciones se propagan y se registran, no se convierten en «contraseña incorrecta».
-2. **Honrar `m`/`t`/`p`.** `Argon2Parameters` se construye desde el PHC y se pasa a la derivación.
-3. **Añadir `NeedsRehash`.** Si los parámetros del hash son inferiores a la política vigente, se rehashea tras un login exitoso.
-4. **Mantener BCrypt como legado.** El camino BCrypt conserva sus capturas específicas y migra a Argon2id en el siguiente login exitoso.
-5. **Pruebas deterministas:** hash con parámetros distintos verifica correctamente; hash malformado devuelve `false` sin lanzar; una derivación que lanza `ArgumentException` propaga y no se enmascara; `NeedsRehash` es verdadero solo cuando corresponde.
+1. **Parseo separado de la derivación.** `TryParsePhc` valida el formato PHC (6 segmentos, `argon2id`, `v=19`, `m`/`t`/`p` en orden, base64 válido, salt de 16 bytes y hash de 32 bytes) y devuelve `false` solo por formato. La derivación se ejecuta **fuera** del `try` de parseo; sus excepciones se propagan.
+2. **Honrar `m`/`t`/`p`.** `Argon2Parameters` se construye desde el PHC y se pasa a la derivación. La versión se valida como `v=19` porque Konscious no expone otra.
+3. **`NeedsRehash`.** Devuelve `true` para hashes nulos/vacíos, BCrypt legado, PHC inválido o coste inferior a `m=65536`, `t=3`, `p=1`. Un paralelismo superior no exige rehash.
+4. **Mantener BCrypt como legado.** El camino BCrypt conserva sus capturas específicas (`SaltParseException`/`ArgumentException`) y migra a Argon2id en el siguiente login exitoso.
+5. **Rehash en login.** Tras verificar la contraseña una sola vez y validar el estado del tenant, `LoginCommandHandler` actualiza el hash con `User.UpdatePassword`; `RefreshTokenStore.IssueAsync` persiste usuario y refresh token en el mismo `SaveChanges`.
+6. **Pruebas deterministas.** `PasswordHasherTests` cubre parámetros distintos, límites, malformados y propagación; `LoginCommandHandlerTests` cubre el rehash y «Verify exactamente una vez»; la integración contra SQL Server verifica que un hash BCrypt legado se reemplaza por Argon2id junto al refresh token.
 
-Criterio de cierre: los puntos 1 a 4 cubiertos por las pruebas del punto 5, y el comportamiento de login sin cambios observables para hashes emitidos con los parámetros actuales.
+Criterio de cierre: **cumplido en F1.J.0** con la suite en verde (42 pruebas del hasher, 4 del handler y la integración de rehash).
 
 ---
 
@@ -584,7 +585,7 @@ Todos los datos externos se consultaron el **2026-12-03**. «NO VERIFICADO» sig
 - El canal de correo no se convierte en una dependencia de pago oculta: se habilita solo con dominio propio o excepción explícita, y el flujo asistido sigue disponible.
 - Las identidades privilegiadas dejan de estar protegidas solo por contraseña, con una librería MIT compatible con `.NET 10` y sin servicio externo.
 - La política de contraseña se alinea con NIST SP 800-63B y elimina reglas de composición que la propia NIST desaconseja.
-- La deuda del hasher queda descrita con una corrección concreta y verificable.
+- La deuda del hasher queda cerrada en F1.J.0 con parseo PHC, derivación con los parámetros del hash, `NeedsRehash` y rehash transparente al login, cubierta por pruebas deterministas.
 
 ### 9.2 Negativas y trade-offs aceptados
 

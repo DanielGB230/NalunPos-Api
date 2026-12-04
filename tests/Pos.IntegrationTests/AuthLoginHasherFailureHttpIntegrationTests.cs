@@ -76,6 +76,8 @@ public class AuthLoginHasherFailureHttpIntegrationTests
             return _inner.Verify(password, passwordHash);
         }
 
+        public bool NeedsRehash(PasswordHash passwordHash) => _inner.NeedsRehash(passwordHash);
+
         private static void ThrowIfMarker(string password)
         {
             if (password == InfrastructureFailurePassword)

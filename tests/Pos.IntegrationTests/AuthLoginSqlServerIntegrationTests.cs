@@ -591,6 +591,80 @@ public class AuthLoginSqlServerIntegrationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, anonRolesResp.StatusCode);
     }
 
+    [Fact]
+    public async Task Login_AgainstSqlServer_WithLegacyLowerCostHash_RehashesAndPersistsAlongWithRefreshToken()
+    {
+        // Arrange: usuario con hash BCrypt legado (coste inferior a Argon2id vigente).
+        const string password = "RehashSqlPassword123!";
+        string unique = Guid.NewGuid().ToString("N")[..10];
+        string email = $"rehash_{unique}@empresa.test";
+        string legacyHash = BCrypt.Net.BCrypt.HashPassword(password, workFactor: 4);
+
+        Guid userId;
+        Guid tenantId;
+
+        await using (var db = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true))
+        {
+            var tenant = Tenant.Create($"Empresa Rehash {unique}", $"TAX-RH-{unique}", TimeProvider.System);
+            var activation = tenant.Activate(TimeProvider.System);
+            Assert.True(activation.IsSuccess);
+            db.Tenants.Add(tenant);
+
+            var role = Role.CreateSystemRole(
+                tenant.Id,
+                TenantRoles.TenantAdmin,
+                "Administrador de tenant",
+                null,
+                TimeProvider.System);
+            db.Roles.Add(role);
+
+            var user = User.Create(
+                new Email(email),
+                new PasswordHash(legacyHash),
+                role.Id,
+                tenant.Id,
+                "Rehash",
+                "User",
+                TimeProvider.System);
+            db.Users.Add(user);
+
+            await db.SaveChangesAsync();
+            userId = user.Id;
+            tenantId = tenant.Id;
+        }
+
+        // Act: login real contra SQL Server; el handler verifica el hash legado, detecta
+        // que debe rehashearse y lo actualiza antes de emitir el refresh token.
+        using var client = CreateClient();
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest(email, password));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        var payload = await loginResponse.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(payload);
+        Assert.True(loginResponse.Headers.TryGetValues("Set-Cookie", out var setCookieHeaders));
+        Assert.Contains(setCookieHeaders, cookie => cookie.StartsWith("nalunpos_rt=", StringComparison.Ordinal));
+
+        using var scope = _factory.Services.CreateScope();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+
+        await using var verifyDb = _fixture.CreateDbContext(tenantId);
+        var storedUser = await verifyDb.Users
+            .IgnoreQueryFilters()
+            .SingleAsync(u => u.Id == userId);
+
+        Assert.NotEqual(legacyHash, storedUser.PasswordHash.Value);
+        Assert.StartsWith("$argon2id$v=19$m=65536,t=3,p=1$", storedUser.PasswordHash.Value);
+        Assert.True(hasher.VerifyPassword(password, storedUser.PasswordHash.Value));
+        Assert.False(hasher.NeedsRehash(storedUser.PasswordHash));
+
+        // El refresh token emitido en el mismo SaveChanges que el rehash quedó persistido.
+        int issuedTokens = await verifyDb.RefreshTokens.CountAsync(r => r.UserId == userId);
+        Assert.Equal(1, issuedTokens);
+    }
+
     private static void AssertJwtRoleClaim(string token, string expectedRole)
     {
         var handler = new JwtSecurityTokenHandler();

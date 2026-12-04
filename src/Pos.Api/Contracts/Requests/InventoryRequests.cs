@@ -25,9 +25,9 @@ public record GetInventoryHistoryRequest : PaginationRequest
 
 public record RecordInventoryMovementRequest(
     Guid ProductId,
-    Guid? WarehouseId,
     decimal Quantity,
     Pos.Domain.Enums.InventoryMovementType MovementType,
+    Guid? WarehouseId = null,
     Guid? ReferenceId = null,
     string? Notes = null
 );

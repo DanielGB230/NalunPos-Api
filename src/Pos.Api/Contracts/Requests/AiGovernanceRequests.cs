@@ -7,7 +7,7 @@ public record GetPendingActionsRequest : PaginationRequest
 
 public record ReviewAgentActionRequest(
     string Action,
-    string? Comment
+    string? Comment = null
 );
 
 public record ProposeAgentActionRequest(

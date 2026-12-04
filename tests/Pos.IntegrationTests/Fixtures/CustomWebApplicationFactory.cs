@@ -20,6 +20,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     /// </summary>
     public const int AuthPolicyPermitLimit = 5;
 
+    /// <summary>
+    /// Límite de <c>RefreshPolicy</c> usado por la fábrica de pruebas. Deliberadamente
+    /// distinto de <see cref="AuthPolicyPermitLimit"/> para probar que ambas políticas
+    /// son independientes.
+    /// </summary>
+    public const int RefreshPolicyPermitLimit = 4;
+
     private readonly string _environment;
 
     public CustomWebApplicationFactory()
@@ -59,6 +66,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             AuthPolicyPermitLimit.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("RateLimiting:AuthPolicy:WindowMinutes", "1");
         builder.UseSetting("RateLimiting:AuthPolicy:QueueLimit", "0");
+        builder.UseSetting(
+            "RateLimiting:RefreshPolicy:PermitLimit",
+            RefreshPolicyPermitLimit.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("RateLimiting:RefreshPolicy:WindowMinutes", "1");
+        builder.UseSetting("RateLimiting:RefreshPolicy:QueueLimit", "0");
         builder.UseSetting("RateLimiting:PosCheckoutPolicy:PermitLimit", "5");
         builder.UseSetting("RateLimiting:PosCheckoutPolicy:WindowMinutes", "1");
         builder.UseSetting("RateLimiting:PosCheckoutPolicy:SegmentsPerWindow", "2");

@@ -30,6 +30,12 @@ public sealed class FakeRefreshTokenStore : IRefreshTokenStore
 
     public int TokenCount => _byHash.Count;
 
+    /// <summary>
+    /// Se invoca al entrar en <see cref="IssueAsync"/>. Permite observar el estado del usuario
+    /// en el instante exacto de la emisión (p. ej. para probar que el rehash ya se aplicó).
+    /// </summary>
+    public Action<Guid>? OnIssue { get; set; }
+
     /// <summary>Fuente de tiempo determinista para emitir/rotar en pruebas.</summary>
     public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
 
@@ -100,6 +106,8 @@ public sealed class FakeRefreshTokenStore : IRefreshTokenStore
         TimeSpan familyAbsoluteLifetime,
         CancellationToken cancellationToken = default)
     {
+        OnIssue?.Invoke(userId);
+
         DateTime nowUtc = TimeProvider.GetUtcNow().UtcDateTime;
         DateTime familyExpiresAtUtc = nowUtc.Add(familyAbsoluteLifetime);
         DateTime expiresAtUtc = NextIssuedExpiresAtUtc ?? Min(nowUtc.Add(slidingLifetime), familyExpiresAtUtc);

@@ -82,7 +82,7 @@ public class AuthController : ControllerBase
     /// <returns>200 con LoginResponse y nueva cookie; 401 Auth.RefreshTokenInvalid con la cookie limpiada; 401 Auth.UserInvalid y 403 sin tocar la cookie; 409 en rotación concurrente sin tocar la cookie</returns>
     [AllowAnonymous]
     [HttpPost("refresh")]
-    [EnableRateLimiting("AuthPolicy")]
+    [EnableRateLimiting("RefreshPolicy")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

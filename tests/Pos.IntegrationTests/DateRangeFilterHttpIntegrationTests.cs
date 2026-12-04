@@ -176,13 +176,21 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
 
         var response = await client.GetAsync(
             $"/api/v1/inventory/products/{seeded.ProductId}/movements?startDate={Uri.EscapeDataString(StartDateWithOffset)}&pageSize=100");
+        string body = await response.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(1, document.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.True(
+            response.StatusCode == HttpStatusCode.OK,
+            $"Se esperaba 200 OK pero se recibió {(int)response.StatusCode} {response.StatusCode}. Cuerpo: {body}");
+
+        using var document = JsonDocument.Parse(body);
+        int totalCount = document.RootElement.GetProperty("totalCount").GetInt32();
+        Assert.True(totalCount == 1, $"Se esperaba totalCount=1 pero se recibió {totalCount}. Cuerpo: {body}");
+
         var items = document.RootElement.GetProperty("items");
-        Assert.Equal(1, items.GetArrayLength());
-        Assert.Equal(seeded.LateMovementId, items[0].GetProperty("id").GetGuid());
+        Assert.True(items.GetArrayLength() == 1, $"Se esperaba 1 item pero se recibieron {items.GetArrayLength()}. Cuerpo: {body}");
+        Assert.True(
+            items[0].GetProperty("id").GetGuid() == seeded.LateMovementId,
+            $"Se esperaba el movimiento {seeded.LateMovementId} pero se recibió {items[0].GetProperty("id").GetGuid()}. Cuerpo: {body}");
     }
 
     [Fact]

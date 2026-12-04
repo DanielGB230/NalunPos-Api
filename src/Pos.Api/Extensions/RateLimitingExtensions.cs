@@ -46,7 +46,7 @@ public static class RateLimitingExtensions
                     detail: "Se ha superado el límite de peticiones permitido. Intente nuevamente en unos momentos.");
             };
 
-            // AuthPolicy: 10/min por IP para login/refresh
+            // AuthPolicy: 10/min por IP para login/logout
             options.AddPolicy("AuthPolicy", httpContext =>
             {
                 var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-ip";
@@ -57,6 +57,22 @@ public static class RateLimitingExtensions
                         PermitLimit = rateLimitingOptions.AuthPolicy.PermitLimit,
                         Window = TimeSpan.FromMinutes(rateLimitingOptions.AuthPolicy.WindowMinutes),
                         QueueLimit = rateLimitingOptions.AuthPolicy.QueueLimit
+                    });
+            });
+
+            // RefreshPolicy: límite propio por IP para POST /auth/refresh. No comparte
+            // particionador ni ventana con AuthPolicy: agotar login/logout no bloquea la
+            // renovación de sesión y agotar refresh no bloquea el login (ADR 0030).
+            options.AddPolicy("RefreshPolicy", httpContext =>
+            {
+                var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-ip";
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    partitionKey: clientIp,
+                    factory: _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = rateLimitingOptions.RefreshPolicy.PermitLimit,
+                        Window = TimeSpan.FromMinutes(rateLimitingOptions.RefreshPolicy.WindowMinutes),
+                        QueueLimit = rateLimitingOptions.RefreshPolicy.QueueLimit
                     });
             });
 

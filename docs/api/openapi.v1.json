@@ -390,8 +390,7 @@
           }
         },
         "required": [
-          "name",
-          "description"
+          "name"
         ],
         "type": "object"
       },
@@ -676,7 +675,6 @@
         "required": [
           "receiptNumber",
           "sessionId",
-          "customerId",
           "items"
         ],
         "type": "object"
@@ -929,7 +927,6 @@
         "required": [
           "branchId",
           "name",
-          "description",
           "isDefault"
         ],
         "type": "object"
@@ -2717,7 +2714,6 @@
         },
         "required": [
           "productId",
-          "warehouseId",
           "quantity",
           "movementType"
         ],
@@ -2787,8 +2783,7 @@
           }
         },
         "required": [
-          "action",
-          "comment"
+          "action"
         ],
         "type": "object"
       },
@@ -3354,8 +3349,7 @@
           }
         },
         "required": [
-          "name",
-          "description"
+          "name"
         ],
         "type": "object"
       },
@@ -3454,8 +3448,6 @@
         },
         "required": [
           "name",
-          "description",
-          "barcode",
           "categoryId"
         ],
         "type": "object"
