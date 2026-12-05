@@ -15,6 +15,7 @@ public class DeactivateUserCommandHandlerTests
     private readonly FakeRoleRepository _roleRepository = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeUserSessionRevoker _revoker = new();
+    private readonly FakeTenantAdminConcurrencyGuard _guard = new();
     private readonly DeactivateUserCommandHandler _handler;
 
     public DeactivateUserCommandHandlerTests()
@@ -24,7 +25,8 @@ public class DeactivateUserCommandHandlerTests
             _roleRepository,
             _unitOfWork,
             TimeProvider.System,
-            _revoker);
+            _revoker,
+            _guard);
     }
 
     [Fact]
@@ -113,6 +115,7 @@ public class DeactivateUserCommandHandlerTests
         Assert.Equal(user.Id, userIdAtRevoke);
         Assert.Equal(RefreshTokenRevocationReasons.UserDeactivated, reasonAtRevoke);
         Assert.Equal(1, saveCountAtRevoke);
+        Assert.Equal(0, _guard.AcquireCount);
     }
 
     [Fact]
@@ -148,6 +151,8 @@ public class DeactivateUserCommandHandlerTests
         Assert.True(admin.IsActive);
         Assert.Equal(0, _unitOfWork.SaveChangesCount);
         Assert.Equal(0, _revoker.CallCount);
+        Assert.Equal(1, _guard.AcquireCount);
+        Assert.Equal(0, _guard.CommitCount);
     }
 
     [Fact]
@@ -190,6 +195,8 @@ public class DeactivateUserCommandHandlerTests
         Assert.False(firstAdmin.IsActive);
         Assert.Equal(1, _unitOfWork.SaveChangesCount);
         Assert.Equal(1, _revoker.CallCount);
+        Assert.Equal(1, _guard.AcquireCount);
+        Assert.Equal(1, _guard.CommitCount);
     }
 
     private static User CreateActiveUser() => User.Create(

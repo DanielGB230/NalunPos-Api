@@ -17,6 +17,7 @@ public class UpdateUserRoleCommandHandlerTests
     private readonly FakeCurrentTenantContext _tenantContext = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeRolePermissionGrantPolicy _grantPolicy = new();
+    private readonly FakeTenantAdminConcurrencyGuard _guard = new();
     private readonly UpdateUserRoleCommandHandler _handler;
 
     public UpdateUserRoleCommandHandlerTests()
@@ -28,6 +29,7 @@ public class UpdateUserRoleCommandHandlerTests
             _tenantContext,
             _unitOfWork,
             _grantPolicy,
+            _guard,
             TimeProvider.System);
     }
 
@@ -60,6 +62,7 @@ public class UpdateUserRoleCommandHandlerTests
         Assert.Equal(newRole.Id, result.Value.RoleId);
         Assert.Equal(tenantId, user.TenantId);
         Assert.Equal(1, _unitOfWork.SaveChangesCount);
+        Assert.Equal(0, _guard.AcquireCount);
     }
 
     [Fact]
@@ -255,6 +258,8 @@ public class UpdateUserRoleCommandHandlerTests
         Assert.Equal("User.LastTenantAdmin", result.Error.Code);
         Assert.Equal(tenantAdminRole.Id, user.RoleId);
         Assert.Equal(0, _unitOfWork.SaveChangesCount);
+        Assert.Equal(1, _guard.AcquireCount);
+        Assert.Equal(0, _guard.CommitCount);
     }
 
     [Fact]
@@ -306,6 +311,8 @@ public class UpdateUserRoleCommandHandlerTests
         Assert.True(result.IsSuccess);
         Assert.Equal(lowerRole.Id, firstAdmin.RoleId);
         Assert.Equal(1, _unitOfWork.SaveChangesCount);
+        Assert.Equal(1, _guard.AcquireCount);
+        Assert.Equal(1, _guard.CommitCount);
     }
 
     [Fact]

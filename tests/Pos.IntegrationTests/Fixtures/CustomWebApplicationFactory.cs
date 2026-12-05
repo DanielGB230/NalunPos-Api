@@ -137,6 +137,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<Pos.Application.Common.Interfaces.ILoginLockoutStore>();
             services.AddScoped<Pos.Application.Common.Interfaces.ILoginLockoutStore, NoOpLoginLockoutStore>();
 
+            // InMemory no soporta sp_getapplock: el guard del último TenantAdmin se sustituye
+            // por un no-op. La exclusión mutua real se cubre contra SQL Server.
+            services.RemoveAll<Pos.Application.Common.Interfaces.ITenantAdminConcurrencyGuard>();
+            services.AddScoped<Pos.Application.Common.Interfaces.ITenantAdminConcurrencyGuard, NoOpTenantAdminConcurrencyGuard>();
+
             // HybridCache NO se registra aquí: ya lo registra AddInfrastructureServices()
             // (src/Pos.Infrastructure/DependencyInjection.cs) en el pipeline de producción.
         });

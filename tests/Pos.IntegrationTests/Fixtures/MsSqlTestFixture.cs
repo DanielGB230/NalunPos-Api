@@ -214,6 +214,7 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
         });
 
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<PosDbContext>());
+        services.AddScoped<ITenantAdminConcurrencyGuard, Pos.Infrastructure.Persistence.SqlServerTenantAdminConcurrencyGuard>();
 
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -225,6 +226,7 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
         services.AddScoped<Pos.Infrastructure.Authentication.IAuthenticationSessionScope, Pos.Infrastructure.Authentication.SqlServerAuthenticationSessionScope>();
         services.AddScoped<IAuthUserLookup, Pos.Infrastructure.Authentication.AuthUserLookup>();
         services.AddScoped<ICurrentUserPermissions, Pos.Infrastructure.Authentication.CurrentUserPermissions>();
+        services.AddScoped<IUserSessionRevoker, Pos.Infrastructure.Authentication.UserSessionRevoker>();
 
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();

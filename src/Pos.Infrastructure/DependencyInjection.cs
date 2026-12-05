@@ -74,6 +74,7 @@ public static class DependencyInjection
 
         // ── Repositorios y UnitOfWork ─────────────────────────────────────────
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ITenantAdminConcurrencyGuard, SqlServerTenantAdminConcurrencyGuard>();
 
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IUserRepository, UserRepository>();

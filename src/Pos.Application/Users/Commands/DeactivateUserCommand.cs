@@ -3,6 +3,7 @@ using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Interfaces;
 using Pos.Domain.Authentication;
 using Pos.Domain.Common;
+using Pos.Domain.Entities;
 using Pos.Domain.Interfaces;
 
 namespace Pos.Application.Users.Commands;
@@ -17,6 +18,7 @@ public class DeactivateUserCommandHandler : ICommandHandler<DeactivateUserComman
     private readonly IRoleRepository _roleRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IUserSessionRevoker _userSessionRevoker;
+    private readonly ITenantAdminConcurrencyGuard _tenantAdminGuard;
     private readonly TimeProvider _timeProvider;
 
     public DeactivateUserCommandHandler(
@@ -24,13 +26,15 @@ public class DeactivateUserCommandHandler : ICommandHandler<DeactivateUserComman
         IRoleRepository roleRepository,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
-        IUserSessionRevoker userSessionRevoker)
+        IUserSessionRevoker userSessionRevoker,
+        ITenantAdminConcurrencyGuard tenantAdminGuard)
     {
         _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
         _roleRepository = roleRepository ?? throw new ArgumentNullException(nameof(roleRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _userSessionRevoker = userSessionRevoker ?? throw new ArgumentNullException(nameof(userSessionRevoker));
+        _tenantAdminGuard = tenantAdminGuard ?? throw new ArgumentNullException(nameof(tenantAdminGuard));
     }
 
     public async Task<Result<bool>> HandleAsync(DeactivateUserCommand request, CancellationToken cancellationToken)
@@ -47,28 +51,45 @@ public class DeactivateUserCommandHandler : ICommandHandler<DeactivateUserComman
         }
 
         // Protección del último TenantAdmin activo: desactivarlo dejaría al tenant sin administrador.
+        Guid? tenantAdminRoleId = null;
         if (user.TenantId.HasValue)
         {
             var tenantAdminRole = await _roleRepository.GetByNameAsync(TenantRoles.TenantAdmin, cancellationToken);
             if (tenantAdminRole is not null && user.RoleId == tenantAdminRole.Id)
             {
-                int activeTenantAdmins = await _userRepository.CountActiveByRoleAsync(
-                    user.TenantId.Value,
-                    tenantAdminRole.Id,
-                    cancellationToken);
-
-                if (activeTenantAdmins <= 1)
-                {
-                    return Result.Fail<bool>(DomainError.Conflict(
-                        "User.LastTenantAdmin",
-                        "No se puede desactivar al último TenantAdmin activo del tenant."));
-                }
+                tenantAdminRoleId = tenantAdminRole.Id;
             }
         }
 
-        user.Deactivate(_timeProvider);
-        _userRepository.Update(user);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        if (tenantAdminRoleId.HasValue)
+        {
+            Guid tenantId = user.TenantId!.Value;
+
+            // La comprobación y la escritura deben ejecutarse bajo el mismo bloqueo exclusivo
+            // por tenant. Sin él, dos desactivaciones simultáneas leen el mismo conteo y ambas
+            // confirman, dejando al tenant sin ningún administrador.
+            await using ITenantAdminConcurrencyGuardScope guard =
+                await _tenantAdminGuard.AcquireAsync(tenantId, cancellationToken);
+
+            int activeTenantAdmins = await _userRepository.CountActiveByRoleAsync(
+                tenantId,
+                tenantAdminRoleId.Value,
+                cancellationToken);
+
+            if (activeTenantAdmins <= 1)
+            {
+                return Result.Fail<bool>(DomainError.Conflict(
+                    "User.LastTenantAdmin",
+                    "No se puede desactivar al último TenantAdmin activo del tenant."));
+            }
+
+            await DeactivateAndSaveAsync(user, cancellationToken);
+            await guard.CommitAsync(cancellationToken);
+        }
+        else
+        {
+            await DeactivateAndSaveAsync(user, cancellationToken);
+        }
 
         // La desactivación ya es efectiva: se revocan todas las sesiones del usuario.
         await _userSessionRevoker.RevokeAllAsync(
@@ -77,5 +98,12 @@ public class DeactivateUserCommandHandler : ICommandHandler<DeactivateUserComman
             cancellationToken);
 
         return Result.Ok(true);
+    }
+
+    private async Task DeactivateAndSaveAsync(User user, CancellationToken cancellationToken)
+    {
+        user.Deactivate(_timeProvider);
+        _userRepository.Update(user);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

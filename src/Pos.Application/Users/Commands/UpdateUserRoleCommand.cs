@@ -23,6 +23,7 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
     private readonly ICurrentTenantContext _tenantContext;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IRolePermissionGrantPolicy _grantPolicy;
+    private readonly ITenantAdminConcurrencyGuard _tenantAdminGuard;
     private readonly TimeProvider _timeProvider;
 
     public UpdateUserRoleCommandHandler(
@@ -31,6 +32,7 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
         ICurrentTenantContext tenantContext,
         IUnitOfWork unitOfWork,
         IRolePermissionGrantPolicy grantPolicy,
+        ITenantAdminConcurrencyGuard tenantAdminGuard,
         TimeProvider timeProvider)
     {
         _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
@@ -38,6 +40,7 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _grantPolicy = grantPolicy ?? throw new ArgumentNullException(nameof(grantPolicy));
+        _tenantAdminGuard = tenantAdminGuard ?? throw new ArgumentNullException(nameof(tenantAdminGuard));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
@@ -67,14 +70,23 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
 
         // Protección del último TenantAdmin activo: degradarlo dejaría al tenant sin administrador.
         var tenantAdminRole = await _roleRepository.GetByNameAsync(TenantRoles.TenantAdmin, cancellationToken);
-        if (tenantAdminRole is not null &&
+        bool removesActiveTenantAdmin =
+            tenantAdminRole is not null &&
             user.IsActive &&
             user.RoleId == tenantAdminRole.Id &&
-            request.RoleId != tenantAdminRole.Id)
+            request.RoleId != tenantAdminRole.Id;
+
+        if (removesActiveTenantAdmin)
         {
+            // La comprobación y la escritura deben ejecutarse bajo el mismo bloqueo exclusivo
+            // por tenant. Sin él, dos degradaciones simultáneas leen el mismo conteo y ambas
+            // confirman, dejando al tenant sin ningún administrador.
+            await using ITenantAdminConcurrencyGuardScope guard =
+                await _tenantAdminGuard.AcquireAsync(tenantId, cancellationToken);
+
             int activeTenantAdmins = await _userRepository.CountActiveByRoleAsync(
                 tenantId,
-                tenantAdminRole.Id,
+                tenantAdminRole!.Id,
                 cancellationToken);
 
             if (activeTenantAdmins <= 1)
@@ -83,11 +95,27 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
                     "User.LastTenantAdmin",
                     "No se puede degradar al último TenantAdmin activo del tenant."));
             }
+
+            Result<UserDto> guardedResult = await ChangeRoleAndSaveAsync(user, request.RoleId, cancellationToken);
+            if (guardedResult.IsSuccess)
+            {
+                await guard.CommitAsync(cancellationToken);
+            }
+
+            return guardedResult;
         }
 
+        return await ChangeRoleAndSaveAsync(user, request.RoleId, cancellationToken);
+    }
+
+    private async Task<Result<UserDto>> ChangeRoleAndSaveAsync(
+        User user,
+        Guid roleId,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            user.ChangeRole(request.RoleId, _timeProvider);
+            user.ChangeRole(roleId, _timeProvider);
         }
         catch (DomainException ex)
         {
