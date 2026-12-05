@@ -314,7 +314,7 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
                 }
                 else
                 {
-                    superAdminRole.SyncPermissions(SuperAdminRoleCatalog.Permissions);
+                    superAdminRole.SyncSystemPermissions(SuperAdminRoleCatalog.Permissions);
                     db.SaveChangesAsync().GetAwaiter().GetResult();
                 }
 

@@ -124,8 +124,10 @@ public class OutboxDeadLetterIntegrationTests : IAsyncLifetime
             }
             else
             {
-                superAdminRole.AddPermission(Permissions.Platform.DeadLetterView);
-                superAdminRole.AddPermission(Permissions.Platform.DeadLetterReprocess);
+                superAdminRole.SyncSystemPermissions(
+                    superAdminRole.Permissions
+                        .Concat(new[] { Permissions.Platform.DeadLetterView, Permissions.Platform.DeadLetterReprocess })
+                        .Distinct(StringComparer.Ordinal));
                 await db.SaveChangesAsync();
             }
 

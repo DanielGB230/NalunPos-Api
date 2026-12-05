@@ -258,7 +258,7 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
             }
             else
             {
-                superRole.SyncPermissions(SuperAdminRoleCatalog.Permissions);
+                superRole.SyncSystemPermissions(SuperAdminRoleCatalog.Permissions);
             }
 
             var superUser = User.Create(

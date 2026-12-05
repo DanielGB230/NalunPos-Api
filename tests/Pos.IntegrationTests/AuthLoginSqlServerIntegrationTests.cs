@@ -145,7 +145,7 @@ public class AuthLoginSqlServerIntegrationTests : IAsyncLifetime
             }
             else
             {
-                superRole.SyncPermissions(SuperAdminRoleCatalog.Permissions);
+                superRole.SyncSystemPermissions(SuperAdminRoleCatalog.Permissions);
             }
 
             var superUser = User.Create(

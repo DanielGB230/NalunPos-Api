@@ -360,7 +360,7 @@ public class UserStatusSessionRevocationSqlServerIntegrationTests : IAsyncLifeti
             }
             else
             {
-                superRole.SyncPermissions(SuperAdminRoleCatalog.Permissions);
+                superRole.SyncSystemPermissions(SuperAdminRoleCatalog.Permissions);
             }
 
             var superUser = User.Create(

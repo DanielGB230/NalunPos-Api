@@ -128,7 +128,7 @@ public class SuperAdminSeederIntegrationTests
             }
             else
             {
-                existingRole.UpdatePermissions(new[] { Permissions.Platform.DeadLetterView, Permissions.Platform.DeadLetterReprocess });
+                existingRole.SyncSystemPermissions(new[] { Permissions.Platform.DeadLetterView, Permissions.Platform.DeadLetterReprocess });
             }
 
             await dbContext.SaveChangesAsync();
