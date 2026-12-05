@@ -59,7 +59,7 @@ public sealed partial class SuperAdminSeeder
         }
         else
         {
-            superAdminRole.SyncPermissions(SuperAdminRoleCatalog.Permissions);
+            superAdminRole.SyncSystemPermissions(SuperAdminRoleCatalog.Permissions);
         }
 
         var existingSuperAdmin = await _context.Users

@@ -17,6 +17,7 @@ public class NotificationsCommandHandlerTests
     private readonly FakePushNotificationService _pushNotificationService = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentTenantContext _tenantContext = new() { TenantId = Guid.NewGuid() };
+    private readonly FakeCurrentUserService _currentUserService = new();
 
     [Fact]
     public async Task CreateSystemNotification_WhenUserExists_ShouldCreateNotificationAndSendPush()
@@ -63,9 +64,10 @@ public class NotificationsCommandHandlerTests
         // Arrange
         var notification = SystemNotification.Create(_tenantContext.TenantId!.Value, Guid.NewGuid(), "Aviso", "Mensaje de aviso", TimeProvider.System);
         _notificationRepository.Notifications.Add(notification);
+        _currentUserService.UserId = notification.UserId;
 
         var command = new MarkNotificationAsReadCommand(notification.Id);
-        var handler = new MarkNotificationAsReadCommandHandler(_notificationRepository, _unitOfWork);
+        var handler = new MarkNotificationAsReadCommandHandler(_notificationRepository, _unitOfWork, _currentUserService);
 
         // Act
         var result = await handler.HandleAsync(command, CancellationToken.None);
@@ -77,11 +79,33 @@ public class NotificationsCommandHandlerTests
     }
 
     [Fact]
+    public async Task MarkNotificationAsRead_WhenNotificationBelongsToAnotherUser_ShouldReturnForbiddenAndNotModify()
+    {
+        // Arrange
+        var notification = SystemNotification.Create(_tenantContext.TenantId!.Value, Guid.NewGuid(), "Aviso", "Mensaje de aviso", TimeProvider.System);
+        _notificationRepository.Notifications.Add(notification);
+        _currentUserService.UserId = Guid.NewGuid();
+
+        var command = new MarkNotificationAsReadCommand(notification.Id);
+        var handler = new MarkNotificationAsReadCommandHandler(_notificationRepository, _unitOfWork, _currentUserService);
+
+        // Act
+        var result = await handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal("SystemNotification.Forbidden", result.Error.Code);
+        Assert.False(notification.IsRead);
+        Assert.Equal(0, _unitOfWork.SaveChangesCount);
+    }
+
+    [Fact]
     public async Task MarkNotificationAsRead_WhenNotificationDoesNotExist_ShouldReturnNotFoundResult()
     {
         // Arrange
         var command = new MarkNotificationAsReadCommand(Guid.NewGuid());
-        var handler = new MarkNotificationAsReadCommandHandler(_notificationRepository, _unitOfWork);
+        var handler = new MarkNotificationAsReadCommandHandler(_notificationRepository, _unitOfWork, _currentUserService);
 
         // Act
         var result = await handler.HandleAsync(command, CancellationToken.None);

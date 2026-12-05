@@ -21,6 +21,13 @@ public class Role : AggregateRoot<Guid>, IPlatformScopedEntity
 
     public IReadOnlyCollection<string> Permissions => _permissions.AsReadOnly();
 
+    /// <summary>
+    /// Indica si el rol es un rol de sistema (SuperAdmin o uno de los cuatro roles canónicos del tenant).
+    /// Los roles de sistema no son editables por casos de uso de aplicación: su composición solo puede
+    /// sincronizarse desde los seeders canónicos mediante <see cref="SyncSystemPermissions"/>.
+    /// </summary>
+    public bool IsSystemRole => Id == SuperAdminRoleId || RoleNames.IsTenantSystemRole(Name);
+
     private Role()
     {
     }
@@ -104,6 +111,7 @@ public class Role : AggregateRoot<Guid>, IPlatformScopedEntity
 
     public void UpdatePermissions(IEnumerable<string> permissions)
     {
+        EnsureNotSystemRole();
         _permissions.Clear();
         if (permissions != null)
         {
@@ -112,12 +120,53 @@ public class Role : AggregateRoot<Guid>, IPlatformScopedEntity
     }
 
     /// <summary>
-    /// Sincroniza el conjunto de permisos del rol respecto a una colección objetivo canónica.
+    /// Sincroniza el conjunto de permisos de un rol personalizado respecto a una colección objetivo.
     /// Garantiza idempotencia: agrega los permisos faltantes, retira los permisos obsoletos que ya no
     /// forman parte de la colección objetivo, deduplica y normaliza mayúsculas/minúsculas.
+    /// Los roles de sistema no son editables por esta vía.
     /// </summary>
     /// <param name="targetPermissions">Colección de permisos deseada.</param>
     public void SyncPermissions(IEnumerable<string> targetPermissions)
+    {
+        EnsureNotSystemRole();
+        SyncPermissionsCore(targetPermissions);
+    }
+
+    /// <summary>
+    /// Sincroniza la composición canónica de un rol de sistema.
+    /// Reservado exclusivamente a los seeders de infraestructura; no es una operación de edición
+    /// de usuario. Falla si el rol no es de sistema.
+    /// </summary>
+    /// <param name="targetPermissions">Colección canónica de permisos del rol de sistema.</param>
+    public void SyncSystemPermissions(IEnumerable<string> targetPermissions)
+    {
+        if (!IsSystemRole)
+        {
+            throw new DomainException("SyncSystemPermissions solo puede aplicarse a roles de sistema.");
+        }
+
+        SyncPermissionsCore(targetPermissions);
+    }
+
+    public void AddPermission(string permission)
+    {
+        EnsureNotSystemRole();
+        if (string.IsNullOrWhiteSpace(permission)) return;
+        string trimmed = permission.Trim();
+        if (!_permissions.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+        {
+            _permissions.Add(trimmed);
+        }
+    }
+
+    public void RemovePermission(string permission)
+    {
+        EnsureNotSystemRole();
+        if (string.IsNullOrWhiteSpace(permission)) return;
+        _permissions.RemoveAll(p => string.Equals(p, permission.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void SyncPermissionsCore(IEnumerable<string> targetPermissions)
     {
         ArgumentNullException.ThrowIfNull(targetPermissions);
 
@@ -136,20 +185,13 @@ public class Role : AggregateRoot<Guid>, IPlatformScopedEntity
         }
     }
 
-    public void AddPermission(string permission)
+    private void EnsureNotSystemRole()
     {
-        if (string.IsNullOrWhiteSpace(permission)) return;
-        string trimmed = permission.Trim();
-        if (!_permissions.Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+        if (IsSystemRole)
         {
-            _permissions.Add(trimmed);
+            throw new DomainException(
+                $"El rol de sistema '{Name}' no es editable. Su composición solo puede sincronizarse desde el seeder canónico.");
         }
-    }
-
-    public void RemovePermission(string permission)
-    {
-        if (string.IsNullOrWhiteSpace(permission)) return;
-        _permissions.RemoveAll(p => string.Equals(p, permission.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
     private void SetName(string name)

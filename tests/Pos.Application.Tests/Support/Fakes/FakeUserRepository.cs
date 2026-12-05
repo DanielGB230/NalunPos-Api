@@ -29,6 +29,9 @@ public sealed class FakeUserRepository : IUserRepository
 
     public void Update(User user) { }
 
+    public Task<int> CountActiveByRoleAsync(Guid tenantId, Guid roleId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Users.Count(u => u.TenantId == tenantId && u.RoleId == roleId && u.IsActive));
+
     public Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedAsync(
         int pageNumber,
         int pageSize,

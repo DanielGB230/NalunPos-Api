@@ -9,7 +9,6 @@ namespace Pos.Application.Notifications.Queries;
 [AuthenticatedOnly]
 public record GetUserNotificationsQuery(Guid UserId, bool UnreadOnly = false, int PageNumber = 1, int PageSize = 20) : IQuery<PagedResult<SystemNotificationDto>>;
 
-[AuthenticatedOnly]
 public class GetUserNotificationsQueryHandler : IQueryHandler<GetUserNotificationsQuery, PagedResult<SystemNotificationDto>>
 {
     private readonly ISystemNotificationRepository _notificationRepository;

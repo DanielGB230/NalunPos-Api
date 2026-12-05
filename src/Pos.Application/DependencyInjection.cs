@@ -23,6 +23,9 @@ public static class DependencyInjection
         // Ámbito de sistema para workers y tareas en segundo plano
         services.AddScoped<ISystemExecutionScope, Pos.Application.Common.Authorization.SystemExecutionScope>();
 
+        // Política de concesión de permisos (anti-escalada) para roles de tenant
+        services.AddScoped<Pos.Application.Common.Authorization.IRolePermissionGrantPolicy, Pos.Application.Common.Authorization.RolePermissionGrantPolicy>();
+
         // Registrar todos los ICommandHandler<,>, IQueryHandler<,> e IDomainEventHandler<> del assembly via reflexión
         RegisterOpenGenericHandlers(services, assembly, typeof(ICommandHandler<,>));
         RegisterOpenGenericHandlers(services, assembly, typeof(IQueryHandler<,>));

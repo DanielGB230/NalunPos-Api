@@ -22,6 +22,7 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
     private readonly IRoleRepository _roleRepository;
     private readonly ICurrentTenantContext _tenantContext;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IRolePermissionGrantPolicy _grantPolicy;
     private readonly TimeProvider _timeProvider;
 
     public UpdateUserRoleCommandHandler(
@@ -29,12 +30,14 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
         IRoleRepository roleRepository,
         ICurrentTenantContext tenantContext,
         IUnitOfWork unitOfWork,
+        IRolePermissionGrantPolicy grantPolicy,
         TimeProvider timeProvider)
     {
         _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
         _roleRepository = roleRepository ?? throw new ArgumentNullException(nameof(roleRepository));
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _grantPolicy = grantPolicy ?? throw new ArgumentNullException(nameof(grantPolicy));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
@@ -54,6 +57,32 @@ public class UpdateUserRoleCommandHandler : ICommandHandler<UpdateUserRoleComman
             return Result.Fail<UserDto>(DomainError.NotFound(
                 "Role.NotFound",
                 $"No se encontró el rol con el ID '{request.RoleId}' en el tenant actual."));
+        }
+
+        var grantError = await _grantPolicy.ValidateGrantAsync(role.Permissions.ToList(), cancellationToken);
+        if (grantError is not null)
+        {
+            return Result.Fail<UserDto>(grantError);
+        }
+
+        // Protección del último TenantAdmin activo: degradarlo dejaría al tenant sin administrador.
+        var tenantAdminRole = await _roleRepository.GetByNameAsync(TenantRoles.TenantAdmin, cancellationToken);
+        if (tenantAdminRole is not null &&
+            user.IsActive &&
+            user.RoleId == tenantAdminRole.Id &&
+            request.RoleId != tenantAdminRole.Id)
+        {
+            int activeTenantAdmins = await _userRepository.CountActiveByRoleAsync(
+                tenantId,
+                tenantAdminRole.Id,
+                cancellationToken);
+
+            if (activeTenantAdmins <= 1)
+            {
+                return Result.Fail<UserDto>(DomainError.Conflict(
+                    "User.LastTenantAdmin",
+                    "No se puede degradar al último TenantAdmin activo del tenant."));
+            }
         }
 
         try

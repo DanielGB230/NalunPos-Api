@@ -1,3 +1,4 @@
+using Pos.Application.Common.Authorization;
 using Pos.Application.Tests.Support.Fakes;
 using Pos.Application.Users.Commands;
 using Pos.Domain.Authentication;
@@ -11,6 +12,7 @@ namespace Pos.Application.Tests.Users;
 public class DeactivateUserCommandHandlerTests
 {
     private readonly FakeUserRepository _userRepository = new();
+    private readonly FakeRoleRepository _roleRepository = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeUserSessionRevoker _revoker = new();
     private readonly DeactivateUserCommandHandler _handler;
@@ -19,6 +21,7 @@ public class DeactivateUserCommandHandlerTests
     {
         _handler = new DeactivateUserCommandHandler(
             _userRepository,
+            _roleRepository,
             _unitOfWork,
             TimeProvider.System,
             _revoker);
@@ -110,6 +113,83 @@ public class DeactivateUserCommandHandlerTests
         Assert.Equal(user.Id, userIdAtRevoke);
         Assert.Equal(RefreshTokenRevocationReasons.UserDeactivated, reasonAtRevoke);
         Assert.Equal(1, saveCountAtRevoke);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTargetIsLastActiveTenantAdmin_ShouldReturnConflictAndNotDeactivate()
+    {
+        // Arrange
+        Guid tenantId = Guid.NewGuid();
+        var tenantAdminRole = Role.CreateSystemRole(
+            tenantId,
+            TenantRoles.TenantAdmin,
+            "Administrador del Tenant",
+            [Permissions.Users.View, Permissions.Roles.View],
+            TimeProvider.System);
+        _roleRepository.Roles.Add(tenantAdminRole);
+
+        var admin = User.Create(
+            new Email("unico.admin.deactivate@nalunpos.com"),
+            new PasswordHash("hashedPassword"),
+            tenantAdminRole.Id,
+            tenantId,
+            "Unico",
+            "Admin",
+            TimeProvider.System);
+        _userRepository.Users.Add(admin);
+
+        // Act
+        var result = await _handler.HandleAsync(new DeactivateUserCommand(admin.Id), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Conflict, result.Error.Type);
+        Assert.Equal("User.LastTenantAdmin", result.Error.Code);
+        Assert.True(admin.IsActive);
+        Assert.Equal(0, _unitOfWork.SaveChangesCount);
+        Assert.Equal(0, _revoker.CallCount);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenAnotherActiveTenantAdminExists_ShouldAllowDeactivation()
+    {
+        // Arrange
+        Guid tenantId = Guid.NewGuid();
+        var tenantAdminRole = Role.CreateSystemRole(
+            tenantId,
+            TenantRoles.TenantAdmin,
+            "Administrador del Tenant",
+            [Permissions.Users.View, Permissions.Roles.View],
+            TimeProvider.System);
+        _roleRepository.Roles.Add(tenantAdminRole);
+
+        var firstAdmin = User.Create(
+            new Email("admin1.deactivate@nalunpos.com"),
+            new PasswordHash("hashedPassword"),
+            tenantAdminRole.Id,
+            tenantId,
+            "Admin",
+            "Uno",
+            TimeProvider.System);
+        var secondAdmin = User.Create(
+            new Email("admin2.deactivate@nalunpos.com"),
+            new PasswordHash("hashedPassword"),
+            tenantAdminRole.Id,
+            tenantId,
+            "Admin",
+            "Dos",
+            TimeProvider.System);
+        _userRepository.Users.Add(firstAdmin);
+        _userRepository.Users.Add(secondAdmin);
+
+        // Act
+        var result = await _handler.HandleAsync(new DeactivateUserCommand(firstAdmin.Id), CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.False(firstAdmin.IsActive);
+        Assert.Equal(1, _unitOfWork.SaveChangesCount);
+        Assert.Equal(1, _revoker.CallCount);
     }
 
     private static User CreateActiveUser() => User.Create(

@@ -194,7 +194,7 @@ public class RoleTests
     ];
 
     [Fact]
-    public void SyncPermissions_AddsMissingRemovesObsoleteDeduplicatesAndIsIdempotent()
+    public void SyncSystemPermissions_AddsMissingRemovesObsoleteDeduplicatesAndIsIdempotent()
     {
         // Arrange
         var role = Role.CreatePlatformRole(
@@ -206,7 +206,7 @@ public class RoleTests
             _timeProvider);
 
         // Act 1: Sincronizar permisos
-        role.SyncPermissions(s_targetPermissions);
+        role.SyncSystemPermissions(s_targetPermissions);
 
         // Assert 1: Debe contener exactamente los permisos target válidos sin duplicados ni obsoletos
         Assert.Equal(3, role.Permissions.Count);
@@ -217,12 +217,12 @@ public class RoleTests
         Assert.DoesNotContain("Permissions.Obsolete.Legacy", role.Permissions);
 
         // Act 2: Idempotencia - sincronizar de nuevo no altera la colección
-        role.SyncPermissions(s_targetPermissions);
+        role.SyncSystemPermissions(s_targetPermissions);
         Assert.Equal(3, role.Permissions.Count);
     }
 
     [Fact]
-    public void SyncPermissions_WithNullTargetPermissions_ThrowsArgumentNullException()
+    public void SyncSystemPermissions_WithNullTargetPermissions_ThrowsArgumentNullException()
     {
         var role = Role.CreatePlatformRole(
             Role.SuperAdminRoleId,
@@ -232,6 +232,85 @@ public class RoleTests
             null,
             _timeProvider);
 
-        Assert.Throws<ArgumentNullException>(() => role.SyncPermissions(null!));
+        Assert.Throws<ArgumentNullException>(() => role.SyncSystemPermissions(null!));
+    }
+
+    [Fact]
+    public void SyncPermissions_OnSystemRole_ThrowsDomainException()
+    {
+        var role = Role.CreatePlatformRole(
+            Role.SuperAdminRoleId,
+            PlatformScope.TenantId,
+            PlatformRoles.SuperAdmin,
+            "Administrador Global",
+            s_initialPermissions,
+            _timeProvider);
+
+        var exception = Assert.Throws<DomainException>(() => role.SyncPermissions(s_targetPermissions));
+
+        Assert.Contains("no es editable", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SyncSystemPermissions_OnCustomRole_ThrowsDomainException()
+    {
+        var role = Role.Create(Guid.NewGuid(), "RolPersonalizado", "Rol editable", null, _timeProvider);
+
+        var exception = Assert.Throws<DomainException>(() => role.SyncSystemPermissions(s_targetPermissions));
+
+        Assert.Contains("solo puede aplicarse a roles de sistema", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void UpdatePermissions_OnTenantSystemRole_ThrowsDomainException()
+    {
+        var role = Role.CreateSystemRole(
+            Guid.NewGuid(),
+            TenantRoles.TenantAdmin,
+            "Administrador del Tenant",
+            s_initialPermissions,
+            _timeProvider);
+
+        Assert.Throws<DomainException>(() => role.UpdatePermissions(s_targetPermissions));
+    }
+
+    [Fact]
+    public void AddPermission_OnTenantSystemRole_ThrowsDomainException()
+    {
+        var role = Role.CreateSystemRole(
+            Guid.NewGuid(),
+            TenantRoles.Cajero,
+            "Cajero Operador",
+            s_initialPermissions,
+            _timeProvider);
+
+        Assert.Throws<DomainException>(() => role.AddPermission("Permissions.Sales.Create"));
+    }
+
+    [Fact]
+    public void RemovePermission_OnTenantSystemRole_ThrowsDomainException()
+    {
+        var role = Role.CreateSystemRole(
+            Guid.NewGuid(),
+            TenantRoles.Supervisor,
+            "Supervisor de Operaciones",
+            s_initialPermissions,
+            _timeProvider);
+
+        Assert.Throws<DomainException>(() => role.RemovePermission(s_initialPermissions[0]));
+    }
+
+    [Fact]
+    public void IsSystemRole_IsTrueForTenantSystemRolesAndSuperAdmin_AndFalseForCustomRoles()
+    {
+        var tenantAdmin = Role.CreateSystemRole(
+            Guid.NewGuid(), TenantRoles.TenantAdmin, null, null, _timeProvider);
+        var superAdmin = Role.CreatePlatformRole(
+            Role.SuperAdminRoleId, PlatformScope.TenantId, PlatformRoles.SuperAdmin, _timeProvider);
+        var custom = Role.Create(Guid.NewGuid(), "RolPersonalizado", null, null, _timeProvider);
+
+        Assert.True(tenantAdmin.IsSystemRole);
+        Assert.True(superAdmin.IsSystemRole);
+        Assert.False(custom.IsSystemRole);
     }
 }

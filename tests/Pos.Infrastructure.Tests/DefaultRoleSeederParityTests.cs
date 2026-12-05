@@ -110,7 +110,9 @@ public class DefaultRoleSeederParityTests
             await seeder.SeedRolesForTenantAsync(tenantId, CancellationToken.None);
 
             var cajeroRole = await db.Roles.FirstAsync(r => r.TenantId == tenantId && r.Name == TenantRoles.Cajero);
-            cajeroRole.RemovePermission(Permissions.Sales.Create);
+            var cajeroDefinition = DefaultTenantRoleCatalog.All.Single(d => d.Name == TenantRoles.Cajero);
+            cajeroRole.SyncSystemPermissions(
+                cajeroDefinition.Permissions.Where(permission => permission != Permissions.Sales.Create));
             await db.SaveChangesAsync();
         }
 

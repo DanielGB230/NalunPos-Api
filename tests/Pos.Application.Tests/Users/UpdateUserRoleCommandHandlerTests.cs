@@ -1,4 +1,6 @@
+using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Interfaces;
+using Pos.Application.Roles;
 using Pos.Application.Tests.Support.Fakes;
 using Pos.Application.Users.Commands;
 using Pos.Domain.Common;
@@ -14,6 +16,7 @@ public class UpdateUserRoleCommandHandlerTests
     private readonly FakeRoleRepository _roleRepository = new();
     private readonly FakeCurrentTenantContext _tenantContext = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakeRolePermissionGrantPolicy _grantPolicy = new();
     private readonly UpdateUserRoleCommandHandler _handler;
 
     public UpdateUserRoleCommandHandlerTests()
@@ -24,6 +27,7 @@ public class UpdateUserRoleCommandHandlerTests
             _roleRepository,
             _tenantContext,
             _unitOfWork,
+            _grantPolicy,
             TimeProvider.System);
     }
 
@@ -206,6 +210,140 @@ public class UpdateUserRoleCommandHandlerTests
         Assert.Equal(ErrorType.NotFound, result.Error.Type);
         Assert.Equal("User.NotFound", result.Error.Code);
         Assert.Equal(originalRoleId, foreignUser.RoleId);
+        Assert.Equal(0, _unitOfWork.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenTargetIsLastActiveTenantAdmin_ShouldReturnConflictAndNotChangeRole()
+    {
+        // Arrange
+        Guid tenantId = _tenantContext.RequireTenantId();
+        var tenantAdminRole = Role.CreateSystemRole(
+            tenantId,
+            TenantRoles.TenantAdmin,
+            "Administrador del Tenant",
+            [Permissions.Users.View, Permissions.Roles.View],
+            TimeProvider.System);
+        _roleRepository.Roles.Add(tenantAdminRole);
+
+        var user = User.Create(
+            new Email("unico.admin@nalunpos.com"),
+            new PasswordHash("hashedPassword"),
+            tenantAdminRole.Id,
+            tenantId,
+            "Unico",
+            "Admin",
+            TimeProvider.System);
+        _userRepository.Users.Add(user);
+
+        var lowerRole = Role.Create(
+            tenantId,
+            "RolOperador",
+            null,
+            [Permissions.Sales.View],
+            TimeProvider.System);
+        _roleRepository.Roles.Add(lowerRole);
+
+        // Act
+        var result = await _handler.HandleAsync(
+            new UpdateUserRoleCommand(user.Id, lowerRole.Id),
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Conflict, result.Error.Type);
+        Assert.Equal("User.LastTenantAdmin", result.Error.Code);
+        Assert.Equal(tenantAdminRole.Id, user.RoleId);
+        Assert.Equal(0, _unitOfWork.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenAnotherActiveTenantAdminExists_ShouldAllowDemotion()
+    {
+        // Arrange
+        Guid tenantId = _tenantContext.RequireTenantId();
+        var tenantAdminRole = Role.CreateSystemRole(
+            tenantId,
+            TenantRoles.TenantAdmin,
+            "Administrador del Tenant",
+            [Permissions.Users.View, Permissions.Roles.View],
+            TimeProvider.System);
+        _roleRepository.Roles.Add(tenantAdminRole);
+
+        var firstAdmin = User.Create(
+            new Email("admin1@nalunpos.com"),
+            new PasswordHash("hashedPassword"),
+            tenantAdminRole.Id,
+            tenantId,
+            "Admin",
+            "Uno",
+            TimeProvider.System);
+        var secondAdmin = User.Create(
+            new Email("admin2@nalunpos.com"),
+            new PasswordHash("hashedPassword"),
+            tenantAdminRole.Id,
+            tenantId,
+            "Admin",
+            "Dos",
+            TimeProvider.System);
+        _userRepository.Users.Add(firstAdmin);
+        _userRepository.Users.Add(secondAdmin);
+
+        var lowerRole = Role.Create(
+            tenantId,
+            "RolOperador",
+            null,
+            [Permissions.Sales.View],
+            TimeProvider.System);
+        _roleRepository.Roles.Add(lowerRole);
+
+        // Act
+        var result = await _handler.HandleAsync(
+            new UpdateUserRoleCommand(firstAdmin.Id, lowerRole.Id),
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(lowerRole.Id, firstAdmin.RoleId);
+        Assert.Equal(1, _unitOfWork.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenGrantPolicyRejects_ShouldReturnFailureAndNotChangeRole()
+    {
+        // Arrange
+        Guid tenantId = _tenantContext.RequireTenantId();
+        var user = User.Create(
+            new Email("usuario.escalada@nalunpos.com"),
+            new PasswordHash("hashedPassword"),
+            Guid.NewGuid(),
+            tenantId,
+            "Usuario",
+            "Escalada",
+            TimeProvider.System);
+        _userRepository.Users.Add(user);
+
+        var highPrivilegeRole = Role.Create(
+            tenantId,
+            "RolAltoPrivilegio",
+            null,
+            [Permissions.Users.Update, Permissions.Roles.Create],
+            TimeProvider.System);
+        _roleRepository.Roles.Add(highPrivilegeRole);
+        _grantPolicy.ErrorToReturn = DomainError.Forbidden(
+            RoleErrorCodes.PermissionEscalation,
+            "No puede conceder permisos que no posee.");
+
+        // Act
+        var result = await _handler.HandleAsync(
+            new UpdateUserRoleCommand(user.Id, highPrivilegeRole.Id),
+            CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal(RoleErrorCodes.PermissionEscalation, result.Error.Code);
+        Assert.NotEqual(highPrivilegeRole.Id, user.RoleId);
         Assert.Equal(0, _unitOfWork.SaveChangesCount);
     }
 

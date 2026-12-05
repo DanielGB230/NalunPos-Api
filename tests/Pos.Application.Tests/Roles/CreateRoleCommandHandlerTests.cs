@@ -1,3 +1,4 @@
+using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Behaviors;
 using Pos.Application.Roles;
 using Pos.Application.Roles.Commands;
@@ -15,12 +16,13 @@ public class CreateRoleCommandHandlerTests
     private readonly FakeRoleRepository _roleRepository = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakeCurrentTenantContext _currentTenantContext = new();
+    private readonly FakeRolePermissionGrantPolicy _grantPolicy = new();
     private readonly CreateRoleCommandHandler _handler;
 
     public CreateRoleCommandHandlerTests()
     {
         _currentTenantContext.TenantId = Guid.NewGuid();
-        _handler = new CreateRoleCommandHandler(_roleRepository, _unitOfWork, _currentTenantContext, TimeProvider.System);
+        _handler = new CreateRoleCommandHandler(_roleRepository, _unitOfWork, _currentTenantContext, _grantPolicy, TimeProvider.System);
     }
 
     [Fact]
@@ -30,7 +32,7 @@ public class CreateRoleCommandHandlerTests
         var command = new CreateRoleCommand(
             "SupervisorDeInventario",
             "Rol para supervisar stock y compras",
-            new List<string> { "Inventory.Read", "Inventory.Write" }
+            new List<string> { Permissions.Inventory.View, Permissions.Inventory.AdjustStock }
         );
 
         // Act
@@ -42,6 +44,7 @@ public class CreateRoleCommandHandlerTests
         Assert.Equal("SupervisorDeInventario", result.Value.Name);
         Assert.Single(_roleRepository.Roles);
         Assert.Equal(1, _unitOfWork.SaveChangesCount);
+        Assert.Equal(1, _grantPolicy.CallCount);
     }
 
     [Fact]
@@ -118,7 +121,7 @@ public class CreateRoleCommandHandlerTests
         var spyRepo = new ThrowIfCalledRoleRepository();
         var emptyTenantContext = new FakeCurrentTenantContext { TenantId = null };
         var unitOfWork = new FakeUnitOfWork();
-        var handler = new CreateRoleCommandHandler(spyRepo, unitOfWork, emptyTenantContext, TimeProvider.System);
+        var handler = new CreateRoleCommandHandler(spyRepo, unitOfWork, emptyTenantContext, _grantPolicy, TimeProvider.System);
         var command = new CreateRoleCommand(" SuperAdmin ", "Intento directo al handler");
 
         // Act
@@ -129,6 +132,56 @@ public class CreateRoleCommandHandlerTests
         Assert.Equal(ErrorType.Validation, result.Error.Type);
         Assert.Equal(RoleErrorCodes.NameReserved, result.Error.Code);
         Assert.Equal(0, unitOfWork.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task HandleAsync_WhenGrantPolicyRejects_ShouldReturnFailureAndNotCreateRole()
+    {
+        // Arrange
+        _grantPolicy.ErrorToReturn = DomainError.Forbidden(
+            RoleErrorCodes.PermissionEscalation,
+            "No puede conceder permisos que no posee.");
+        var command = new CreateRoleCommand(
+            "RolEscalado",
+            "Intento de escalada",
+            new List<string> { Permissions.Platform.Tenants.Update });
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal(RoleErrorCodes.PermissionEscalation, result.Error.Code);
+        Assert.Empty(_roleRepository.Roles);
+        Assert.Equal(0, _unitOfWork.SaveChangesCount);
+    }
+
+    [Fact]
+    public async Task HandleAsync_ShouldPassNormalizedPermissionsToGrantPolicy()
+    {
+        // Arrange
+        var command = new CreateRoleCommand(
+            "RolNormalizado",
+            "Permisos repetidos y con espacios",
+            new List<string>
+            {
+                $"  {Permissions.Inventory.View}  ",
+                Permissions.Inventory.View,
+                Permissions.Inventory.AdjustStock
+            });
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            [Permissions.Inventory.View, Permissions.Inventory.AdjustStock],
+            _grantPolicy.LastPermissions);
+        Assert.Equal(
+            [Permissions.Inventory.View, Permissions.Inventory.AdjustStock],
+            result.Value.Permissions);
     }
 
     private sealed class ThrowIfCalledRoleRepository : IRoleRepository

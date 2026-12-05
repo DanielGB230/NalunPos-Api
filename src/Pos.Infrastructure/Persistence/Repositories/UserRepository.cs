@@ -37,6 +37,16 @@ public class UserRepository : IUserRepository
         _context.Users.Update(user);
     }
 
+    public async Task<int> CountActiveByRoleAsync(
+        Guid tenantId,
+        Guid roleId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Users.CountAsync(
+            user => user.TenantId == tenantId && user.RoleId == roleId && user.IsActive,
+            cancellationToken);
+    }
+
     public async Task<(IReadOnlyList<User> Items, int TotalCount)> GetPagedAsync(
         int pageNumber,
         int pageSize,

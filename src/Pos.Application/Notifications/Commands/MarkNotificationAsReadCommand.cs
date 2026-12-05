@@ -11,18 +11,20 @@ namespace Pos.Application.Notifications.Commands;
 [AuthenticatedOnly]
 public record MarkNotificationAsReadCommand(Guid Id) : ICommand<Result<SystemNotificationDto>>;
 
-[AuthenticatedOnly]
 public class MarkNotificationAsReadCommandHandler : ICommandHandler<MarkNotificationAsReadCommand, Result<SystemNotificationDto>>
 {
     private readonly ISystemNotificationRepository _notificationRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentUserService _currentUserService;
 
     public MarkNotificationAsReadCommandHandler(
         ISystemNotificationRepository notificationRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ICurrentUserService currentUserService)
     {
         _notificationRepository = notificationRepository ?? throw new ArgumentNullException(nameof(notificationRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
     }
 
     public async Task<Result<SystemNotificationDto>> HandleAsync(MarkNotificationAsReadCommand request, CancellationToken cancellationToken)
@@ -31,6 +33,14 @@ public class MarkNotificationAsReadCommandHandler : ICommandHandler<MarkNotifica
         if (notification == null)
         {
             return Result.Fail<SystemNotificationDto>(DomainError.NotFound("SystemNotification.NotFound", $"No se encontró la notificación con el ID '{request.Id}'."));
+        }
+
+        // Las notificaciones son personales: solo el destinatario puede marcarlas como leídas.
+        if (!_currentUserService.UserId.HasValue || notification.UserId != _currentUserService.UserId.Value)
+        {
+            return Result.Fail<SystemNotificationDto>(DomainError.Forbidden(
+                "SystemNotification.Forbidden",
+                "No tiene permisos para modificar la notificación de otro usuario."));
         }
 
         notification.MarkAsRead();

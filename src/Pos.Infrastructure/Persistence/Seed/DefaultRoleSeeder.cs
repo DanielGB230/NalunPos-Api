@@ -46,14 +46,9 @@ public class DefaultRoleSeeder
         }
         else
         {
-            // Garantizar idempotencia asegurando que existan los permisos especificados
-            foreach (var perm in definition.Permissions)
-            {
-                if (!role.Permissions.Contains(perm, StringComparer.OrdinalIgnoreCase))
-                {
-                    role.AddPermission(perm);
-                }
-            }
+            // Los roles de sistema no son editables: su composición canónica se sincroniza
+            // exclusivamente desde el seeder. Idempotente: agrega faltantes y retira obsoletos.
+            role.SyncSystemPermissions(definition.Permissions);
         }
     }
 }
