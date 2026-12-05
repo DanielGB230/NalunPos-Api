@@ -169,7 +169,7 @@ public class AuthorizationHardeningHttpIntegrationTests : IClassFixture<CustomWe
         var (client, actor, token) = await CreateTenantClientAsync([Permissions.Users.Create]);
         client.Dispose();
 
-        Guid localRoleId = await SeedRoleAsync(actor.TenantId!.Value, [Permissions.Products.View]);
+        Guid localRoleId = await SeedRoleAsync(actor.TenantId!.Value, [Permissions.Users.Create]);
 
         using var request = CreateClientWithToken(token);
         var response = await request.PostAsJsonAsync(
