@@ -11,8 +11,7 @@ public record CreateUserRequest(
     string LastName,
     string Email,
     string Password,
-    Guid RoleId,
-    Guid? TenantId = null
+    Guid RoleId
 );
 
 public record UpdateUserRequest(

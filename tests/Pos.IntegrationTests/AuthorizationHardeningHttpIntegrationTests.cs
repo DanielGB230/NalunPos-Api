@@ -164,19 +164,43 @@ public class AuthorizationHardeningHttpIntegrationTests : IClassFixture<CustomWe
     }
 
     [Fact]
-    public async Task CreateUser_WithTenantIdFromPayload_ReturnsForbidden()
+    public async Task CreateUser_WithTenantIdInBody_ReturnsBadRequestProblemDetailsAndDoesNotPersist()
     {
         var (client, actor, token) = await CreateTenantClientAsync([Permissions.Users.Create]);
         client.Dispose();
 
-        Guid localRoleId = await SeedRoleAsync(actor.TenantId!.Value, [Permissions.Users.Create]);
+        Guid tenantId = actor.TenantId!.Value;
+        Guid localRoleId = await SeedRoleAsync(tenantId, [Permissions.Users.Create]);
+        string email = UniqueEmail();
+
+        // El contrato ya no admite tenantId: el JSON estricto (UnmappedMemberHandling.Disallow)
+        // debe rechazar el cuerpo con 400 ProblemDetails sin llegar al handler.
+        string json = $$"""
+            {
+              "firstName": "Ana",
+              "lastName": "Torres",
+              "email": "{{email}}",
+              "password": "Password123!",
+              "roleId": "{{localRoleId}}",
+              "tenantId": "{{Guid.NewGuid()}}"
+            }
+            """;
 
         using var request = CreateClientWithToken(token);
-        var response = await request.PostAsJsonAsync(
-            "/api/v1/users",
-            new CreateUserRequest("Ana", "Torres", UniqueEmail(), "Password123!", localRoleId, Guid.NewGuid()));
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await request.PostAsync("/api/v1/users", content);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("tenantId", body, StringComparison.OrdinalIgnoreCase);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PosDbContext>();
+        bool persisted = await db.Users.IgnoreQueryFilters()
+            .AnyAsync(candidate => candidate.Email.Value == email);
+        Assert.False(persisted);
     }
 
     [Fact]

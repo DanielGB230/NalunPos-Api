@@ -278,7 +278,7 @@ public class TenantIsolationIntegrationTests
         var dispatcher = scopeB.ServiceProvider.GetRequiredService<Pos.Application.Common.Interfaces.IDispatcher>();
 
         var command = new Pos.Application.Users.Commands.CreateUserCommand(
-            "User", "B", sharedEmail, "Password123!", roleB.Id, tenantBId);
+            "User", "B", sharedEmail, "Password123!", roleB.Id);
 
         var result = await dispatcher.SendAsync(command);
 

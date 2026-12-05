@@ -56,8 +56,7 @@ public class CreateUserCommandHandlerTests
             "Mendoza",
             "carlos.mendoza@nalunpos.com",
             "SecurePassword123!",
-            role.Id,
-            tenantId
+            role.Id
         );
 
         // Act
@@ -71,33 +70,6 @@ public class CreateUserCommandHandlerTests
         Assert.Single(_userRepository.Users);
         Assert.Equal(1, _unitOfWork.SaveChangesCount);
         Assert.Equal(1, _grantPolicy.CallCount);
-    }
-
-    [Fact]
-    public async Task HandleAsync_WhenTenantIdInPayloadDiffersFromActiveTenant_ShouldReturnForbiddenAndNotCreateUser()
-    {
-        // Arrange
-        Guid tenantId = _tenantContext.RequireTenantId();
-        var role = Role.Create(tenantId, "RolCajeroPrueba", null, [Permissions.Customers.View], TimeProvider.System);
-        _roleRepository.Roles.Add(role);
-
-        var command = new CreateUserCommand(
-            "Carlos",
-            "Mendoza",
-            "carlos.mendoza@nalunpos.com",
-            "SecurePassword123!",
-            role.Id,
-            Guid.NewGuid());
-
-        // Act
-        var result = await _handler.HandleAsync(command, CancellationToken.None);
-
-        // Assert
-        Assert.True(result.IsFailure);
-        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
-        Assert.Equal("User.TenantMismatch", result.Error.Code);
-        Assert.Empty(_userRepository.Users);
-        Assert.Equal(0, _unitOfWork.SaveChangesCount);
     }
 
     [Fact]
@@ -117,8 +89,7 @@ public class CreateUserCommandHandlerTests
             "Mendoza",
             "carlos.mendoza@nalunpos.com",
             "SecurePassword123!",
-            foreignRole.Id,
-            null);
+            foreignRole.Id);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -145,8 +116,7 @@ public class CreateUserCommandHandlerTests
             "Mendoza",
             "carlos.mendoza@nalunpos.com",
             "SecurePassword123!",
-            Role.SuperAdminRoleId,
-            null);
+            Role.SuperAdminRoleId);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -179,8 +149,7 @@ public class CreateUserCommandHandlerTests
             "Mendoza",
             "carlos.mendoza@nalunpos.com",
             "SecurePassword123!",
-            role.Id,
-            null);
+            role.Id);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -217,8 +186,7 @@ public class CreateUserCommandHandlerTests
             "Perez",
             "existente@nalunpos.com",
             "Password123!",
-            role.Id,
-            null
+            role.Id
         );
 
         // Act

@@ -887,13 +887,6 @@
           "roleId": {
             "format": "uuid",
             "type": "string"
-          },
-          "tenantId": {
-            "format": "uuid",
-            "type": [
-              "null",
-              "string"
-            ]
           }
         },
         "required": [

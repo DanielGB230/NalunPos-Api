@@ -63,8 +63,7 @@ public class UsersController : ControllerBase
             request.LastName,
             request.Email,
             request.Password,
-            request.RoleId,
-            request.TenantId);
+            request.RoleId);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetUserById), u => u.Id);

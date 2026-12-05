@@ -17,8 +17,7 @@ public record CreateUserCommand(
     string LastName,
     string Email,
     string Password,
-    Guid RoleId,
-    Guid? TenantId
+    Guid RoleId
 ) : ICommand<Result<UserDto>>;
 
 
@@ -56,16 +55,8 @@ public class CreateUserCommandHandler : ICommandHandler<CreateUserCommand, Resul
 
     public async Task<Result<UserDto>> HandleAsync(CreateUserCommand request, CancellationToken cancellationToken)
     {
+        // El tenant proviene exclusivamente del contexto del token (RequiresTenant).
         Guid tenantId = _currentTenantContext.RequireTenantId();
-
-        // El tenant nunca se toma del cuerpo: si el cliente envía otro, se rechaza.
-        // Esto impide escrituras cruzadas entre tenants por manipulación del payload.
-        if (request.TenantId.HasValue && request.TenantId.Value != tenantId)
-        {
-            return Result.Fail<UserDto>(DomainError.Forbidden(
-                "User.TenantMismatch",
-                "No puede crear usuarios en un tenant distinto al tenant activo."));
-        }
 
         var role = await _roleRepository.GetByIdAsync(request.RoleId, cancellationToken);
         if (role is null || role.TenantId != tenantId || role.Id == Role.SuperAdminRoleId)
