@@ -27,6 +27,8 @@ public class PaymentsController : ControllerBase
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ProcessPayment(
         [FromBody] ProcessPaymentRequest request,
         CancellationToken cancellationToken)
@@ -44,6 +46,8 @@ public class PaymentsController : ControllerBase
 
     [HttpGet("sale/{saleId:guid}")]
     [ProducesResponseType(typeof(IReadOnlyList<PaymentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<PaymentDto>>> GetPaymentsBySaleId(
         Guid saleId,
         CancellationToken cancellationToken)

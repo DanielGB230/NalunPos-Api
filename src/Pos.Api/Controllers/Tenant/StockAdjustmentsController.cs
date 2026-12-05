@@ -24,7 +24,10 @@ public class StockAdjustmentsController : ControllerBase
 
     [HttpPost]
     [ProducesResponseType(typeof(StockAdjustmentDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateAdjustment(
         [FromBody] CreateStockAdjustmentRequest request,
         CancellationToken cancellationToken)

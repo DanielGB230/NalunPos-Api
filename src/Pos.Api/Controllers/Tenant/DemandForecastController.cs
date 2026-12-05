@@ -25,7 +25,9 @@ public class DemandForecastController : ControllerBase
 
     [HttpGet("{productId:guid}")]
     [ProducesResponseType(typeof(DemandForecastDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDemandForecast(
         Guid productId,
         [FromQuery] int daysAhead = 30,

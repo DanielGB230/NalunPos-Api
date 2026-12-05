@@ -25,6 +25,8 @@ public class CashRegistersController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<CashRegisterDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<CashRegisterDto>>> GetCashRegisters(CancellationToken cancellationToken)
     {
         var query = new GetCashRegistersQuery();
@@ -34,8 +36,10 @@ public class CashRegistersController : ControllerBase
 
     [HttpPost]
     [ProducesResponseType(typeof(CashRegisterDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateCashRegister(
         [FromBody] CreateCashRegisterRequest request,
         CancellationToken cancellationToken)
@@ -50,6 +54,8 @@ public class CashRegistersController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> OpenSession(
         Guid registerId,
         [FromBody] OpenCashRegisterSessionRequest request,
@@ -64,6 +70,8 @@ public class CashRegistersController : ControllerBase
     [ProducesResponseType(typeof(CashRegisterSessionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseSession(
         Guid sessionId,
         [FromBody] CloseCashRegisterSessionRequest request,
@@ -77,6 +85,8 @@ public class CashRegistersController : ControllerBase
     [HttpGet("{registerId:guid}/active-session")]
     [ProducesResponseType(typeof(CashRegisterSessionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<CashRegisterSessionDto>> GetActiveSession(
         Guid registerId,
         CancellationToken cancellationToken)

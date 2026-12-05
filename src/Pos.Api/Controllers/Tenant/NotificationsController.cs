@@ -28,6 +28,8 @@ public class NotificationsController : ControllerBase
 
     [HttpGet("user/{userId:guid}")]
     [ProducesResponseType(typeof(PagedResult<SystemNotificationDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<SystemNotificationDto>>> GetUserNotifications(
         Guid userId,
         [FromQuery] GetUserNotificationsRequest request,
@@ -45,7 +47,10 @@ public class NotificationsController : ControllerBase
 
     [HttpPost]
     [ProducesResponseType(typeof(SystemNotificationDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateNotification(
         [FromBody] CreateSystemNotificationRequest request,
         CancellationToken cancellationToken)
@@ -57,7 +62,9 @@ public class NotificationsController : ControllerBase
 
     [HttpPost("{id:guid}/read")]
     [ProducesResponseType(typeof(SystemNotificationDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> MarkAsRead(Guid id, CancellationToken cancellationToken)
     {
         var command = new MarkNotificationAsReadCommand(id);

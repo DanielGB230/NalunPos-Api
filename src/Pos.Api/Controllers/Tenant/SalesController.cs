@@ -26,6 +26,8 @@ public class SalesController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<SaleDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<SaleDto>>> GetSales(
         [FromQuery] GetSalesRequest request,
         CancellationToken cancellationToken = default)
@@ -45,6 +47,8 @@ public class SalesController : ControllerBase
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(SaleDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetSaleById(Guid id, CancellationToken cancellationToken)
     {
         var query = new GetSaleByIdQuery(id);
@@ -58,6 +62,8 @@ public class SalesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateSale(
         [FromBody] CreateSaleRequest request,
         CancellationToken cancellationToken)
