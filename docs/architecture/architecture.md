@@ -198,3 +198,4 @@ Todas las decisiones estructurales están documentadas en `docs/architecture/adr
 36. [ADR 0036: Aserciones de errores de SQL Server por número, independientes del idioma](adr/0036-aserciones-errores-sql-server-por-numero.md)
 37. [ADR 0037: Proxy inverso, IP real y transporte HTTPS](adr/0037-proxy-inverso-ip-real-y-transporte-https.md)
 38. [ADR 0038: Recuperación de contraseña, canal de correo y MFA](adr/0038-recuperacion-contrasena-correo-y-mfa.md)
+39. [ADR 0039: Auditoría de autorización de roles y permisos (matriz reproducible y cierre de escalada)](adr/0039-auditoria-autorizacion-roles-permisos.md)
