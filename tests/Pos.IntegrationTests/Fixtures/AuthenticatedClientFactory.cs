@@ -9,6 +9,7 @@ using Pos.Domain.Enums;
 using Pos.Domain.ValueObjects;
 using Pos.Infrastructure;
 using Pos.Infrastructure.Authentication;
+using Pos.Infrastructure.Multitenancy;
 using Pos.Infrastructure.Persistence.Context;
 
 namespace Pos.IntegrationTests.Fixtures;
@@ -39,7 +40,7 @@ public static class AuthenticatedClientFactory
     /// <param name="permissions">Lista opcional de permisos asignados al rol creado para el usuario de prueba.</param>
     /// <returns>Tupla con el token JWT generado y la entidad <see cref="User"/> persistida.</returns>
     public static async Task<(string Token, User User)> CreateTokenAsync(
-        CustomWebApplicationFactory factory,
+        WebApplicationFactory<Program> factory,
         Guid? tenantId = null,
         IEnumerable<string>? permissions = null)
     {
@@ -49,6 +50,12 @@ public static class AuthenticatedClientFactory
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<PosDbContext>();
+
+        // La siembra de tenant/rol/usuario ocurre fuera de una petición HTTP. En SQL Server la
+        // política de Row-Level Security (BLOCK PREDICATE) impide insertar filas con TenantId no
+        // nulo si la sesión no está marcada como SuperAdmin. El contexto de sistema es el único
+        // que puede aprovisionar datos de un tenant sin un token de ese tenant.
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetSuperAdmin(true);
 
         // 1. Crear PRIMERO el Tenant (o reutilizar el existente indicado por el llamador) y usar
         //    SIEMPRE tenant.Id como tenantId del rol, del usuario y del token. El middleware de
@@ -131,7 +138,7 @@ public static class AuthenticatedClientFactory
     /// <param name="permissions">Lista opcional de permisos para el rol de pruebas del usuario.</param>
     /// <returns>Tupla con el <see cref="HttpClient"/> configurado, la entidad <see cref="User"/> y el token JWT.</returns>
     public static async Task<(HttpClient Client, User User, string Token)> CreateAuthenticatedClientAsync(
-        CustomWebApplicationFactory factory,
+        WebApplicationFactory<Program> factory,
         Guid? tenantId = null,
         IEnumerable<string>? permissions = null)
     {
