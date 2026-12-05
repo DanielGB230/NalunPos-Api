@@ -4,6 +4,7 @@
 - **Fecha:** 2026-11-11
 - **Actualización:** 2026-12-01 — endurecimiento del login: anti-enumeración temporal y bloqueo progresivo por cuenta (F1.I.1); acotado del contador/exponente y reset condicional (F1.I.1.c).
 - **Actualización:** 2026-12-04 — deuda del hasher (parámetros Argon2id en `Verify`) **cerrada en F1.J.0**: parseo PHC, derivación con los parámetros del hash y rehash transparente al login.
+- **Actualización:** 2026-12-05 — el rehash transparente deja de pasar por `User.UpdatePassword` y usa `User.RehashPassword`; se documenta la distinción rehash/cambio de contraseña y se añade guarda de arquitectura (F1.J.0.1).
 - **Contexto:** Durante la auditoría de seguridad previa a la integración con el frontend (`NalunPos-Front`), se identificaron vulnerabilidades y acoplamientos críticos en la emisión del contrato de sesión y en la gestión de roles bajo Row-Level Security (RLS) en SQL Server 2022:
   1. `ITokenGenerator` conservaba un overload legado (`GenerateToken(User)`) que emitía el literal `"User"` y omitía `ClaimTypes.Role` para los roles operativos de tenant (`TenantAdmin`, `Supervisor`, `InventoryManager`, `Cajero`), mientras `LoginResponse` tampoco exponía el nombre canónico del rol.
   2. **Riesgo crítico P1 (escalación por colisión de nombre / `RoleId` insuficiente):** Un rol personalizado de tenant llamado `"SuperAdmin"` (con variaciones de mayúsculas o espacios) o una combinación inconsistente `SuperAdminRoleId` + `TenantId != null` podía inducir confusión entre roles de plataforma y de tenant.
@@ -129,6 +130,15 @@
 - **Backlog declarado (F1.I.3):** MFA y flujo de recuperación/desbloqueo de cuenta; evaluación de un bloqueo por combinación cuenta+IP en lugar de cuenta global; monitoreo y alertas de picos de bloqueo para distinguir fuerza bruta de DoS dirigido.
 - **Residuo de tiempo del camino de contraseña errónea:** cuando el usuario existe y la contraseña es incorrecta, tras Argon2id se ejecuta el `UPDATE` atómico y, si se activa o renueva un bloqueo, un `SELECT` adicional para la auditoría. El camino inexistente/inactivo/bloqueado no paga esos round-trips. Se acepta porque Argon2id (`m=64 MiB`, `t=3`) domina el tiempo (decenas de ms) frente a los round-trips locales (sub-ms), el atacante no puede aislar ese residuo con la variabilidad de la red, y eliminarlo exigiría escribir estado también en el camino inexistente (creando otra señal o amplificación de escritura). La diferencia observable queda además amortiguada porque la auditoría solo se escribe al activar/renovar un bloqueo, no en cada fallo.
 - **Decisión aceptada:** se prioriza proteger la credencial frente a la disponibilidad individual de una cuenta; el tope acota cada ventana y el riesgo residual de renovación queda registrado con su plan de mitigación en F1.I.3.
+
+#### 8.5 Rehash transparente vs. cambio de contraseña
+
+- **Métodos de dominio distintos:** `User.RehashPassword(PasswordHash)` y `User.UpdatePassword(PasswordHash, TimeProvider)` no son intercambiables.
+  - `RehashPassword` **solo reemplaza el hash**. No emite eventos de dominio, no actualiza `UpdatedAtUtc` y no dispara los efectos de un cambio real de credencial (auditoría y revocación de sesiones que añadirá F1.J.1).
+  - `UpdatePassword` representa un **cambio de contraseña real**: actualiza `UpdatedAtUtc` y es el punto donde F1.J.1 enganchará revocación de sesiones y auditoría.
+- **Uso:** `LoginCommandHandler` usa `RehashPassword` tras verificar la contraseña y antes de emitir el refresh token, en el mismo `SaveChanges`. `SuperAdminSeeder` usa `UpdatePassword` porque sincronizar el secreto configurado del SuperAdmin es una rotación real de credencial.
+- **Por qué `RehashPassword` no actualiza `UpdatedAtUtc`:** `UpdatedAtUtc` se expone en `UserDto`/OpenAPI como la última modificación de la cuenta. Un rehash es una migración interna y transparente que ningún actor solicitó; marcarla como modificación produciría una edición fantasma visible para clientes y auditoría. El delta persistido del rehash queda reducido a la columna `PasswordHash`, sin alterar el resto de la fila ni el contrato HTTP del login.
+- **Pruebas:** dominio verifica reemplazo del hash, rechazo de hash nulo y que `UpdatedAtUtc` permanece intacto (contrastado con `UpdatePassword`); el handler verifica que el rehash no deja `UpdatedAtUtc`; una regla de `Pos.Architecture.Tests` (`UpdatePassword_MustOnlyBeCalledFrom_RealPasswordChangeOrResetFlows`) impide que `UpdatePassword` vuelva a usarse fuera de un cambio/restablecimiento real, con la excepción documentada del `SuperAdminSeeder`.
 
 ---
 

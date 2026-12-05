@@ -127,6 +127,22 @@ public class User : AggregateRoot<Guid>, IOptionalTenantOwnedEntity
         UpdatedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
     }
 
+    /// <summary>
+    /// Reemplaza el hash almacenado como parte de una actualización transparente de la
+    /// política de hashing (rehash) durante un login ya autenticado.
+    /// <para>
+    /// No representa un cambio de contraseña: solo reemplaza el hash, no emite eventos de
+    /// dominio ni actualiza <see cref="UpdatedAtUtc"/>, porque ningún actor modificó la
+    /// credencial; únicamente se migra su formato/coste. Para un cambio real de contraseña
+    /// debe usarse <see cref="UpdatePassword"/>.
+    /// </para>
+    /// </summary>
+    /// <param name="newPasswordHash">Hash ya calculado con la política vigente. No puede ser nulo.</param>
+    public void RehashPassword(PasswordHash newPasswordHash)
+    {
+        PasswordHash = newPasswordHash ?? throw new DomainException("El hash de la contraseña no puede ser nulo.");
+    }
+
     public void ChangeRole(Guid newRoleId, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);

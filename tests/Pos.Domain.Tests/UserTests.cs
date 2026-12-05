@@ -125,6 +125,58 @@ public class UserTests
     }
 
     [Fact]
+    public void RehashPassword_WithNullHash_ShouldThrowDomainException()
+    {
+        // Arrange
+        var user = User.Create("rehash@pos.com", "LEGACY_HASH", Guid.NewGuid(), Guid.NewGuid(), _timeProvider);
+
+        // Act & Assert
+        var ex = Assert.Throws<DomainException>(() => user.RehashPassword(null!));
+        Assert.Contains("hash", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void RehashPassword_ShouldReplaceHashWithoutUpdatingUpdatedAtUtc()
+    {
+        // Arrange: el rehash es una migración transparente del formato/coste del hash.
+        // No representa un cambio de contraseña, por lo que no debe marcar la cuenta
+        // como modificada ni emitir eventos de dominio.
+        var createdTime = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var laterTime = new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.Zero);
+        var timeProvider = new Common.FakeTimeProvider(createdTime);
+        var user = User.Create("rehash@pos.com", "LEGACY_HASH", Guid.NewGuid(), Guid.NewGuid(), timeProvider);
+        user.ClearDomainEvents();
+        var newHash = new PasswordHash("ARGON2ID_HASH");
+
+        // Act
+        timeProvider.SetUtcNow(laterTime);
+        user.RehashPassword(newHash);
+
+        // Assert
+        Assert.Same(newHash, user.PasswordHash);
+        Assert.Null(user.UpdatedAtUtc);
+        Assert.Empty(user.DomainEvents);
+    }
+
+    [Fact]
+    public void UpdatePassword_ShouldUpdateUpdatedAtUtc_UnlikeRehash()
+    {
+        // Arrange: contraste explícito con RehashPassword. UpdatePassword representa un
+        // cambio real de credencial y sí marca la cuenta como modificada.
+        var createdTime = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var changedTime = new DateTimeOffset(2026, 12, 1, 11, 0, 0, TimeSpan.Zero);
+        var timeProvider = new Common.FakeTimeProvider(createdTime);
+        var user = User.Create("change@pos.com", "LEGACY_HASH", Guid.NewGuid(), Guid.NewGuid(), timeProvider);
+
+        // Act
+        timeProvider.SetUtcNow(changedTime);
+        user.UpdatePassword(new PasswordHash("ARGON2ID_HASH"), timeProvider);
+
+        // Assert
+        Assert.Equal(changedTime.UtcDateTime, user.UpdatedAtUtc);
+    }
+
+    [Fact]
     public void Activate_WhenNotActive_ShouldActivateAndEmitUserStatusChangedDomainEvent()
     {
         // Arrange

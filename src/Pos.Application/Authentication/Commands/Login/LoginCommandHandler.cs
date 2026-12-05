@@ -123,7 +123,7 @@ public class LoginCommandHandler : ICommandHandler<LoginCommand, Result<LoginRes
         if (_passwordHasher.NeedsRehash(user.PasswordHash))
         {
             string rehashedPassword = _passwordHasher.HashPassword(command.Password);
-            user.UpdatePassword(new PasswordHash(rehashedPassword), _timeProvider);
+            user.RehashPassword(new PasswordHash(rehashedPassword));
         }
 
         AccessTokenResult accessToken = _tokenGenerator.GenerateToken(user, roleName);

@@ -871,6 +871,56 @@ public class ArchitectureTests
     }
 
     [Fact]
+    public void UpdatePassword_MustOnlyBeCalledFrom_RealPasswordChangeOrResetFlows()
+    {
+        var srcDir = Path.Combine(SolutionDirectory.Root, "src");
+        Assert.True(Directory.Exists(srcDir), $"El directorio de código fuente '{srcDir}' no existe.");
+
+        var csFiles = Directory.GetFiles(srcDir, "*.cs", SearchOption.AllDirectories);
+        Assert.NotEmpty(csFiles);
+
+        var updatePasswordRegex = new System.Text.RegularExpressions.Regex(@"\.UpdatePassword\(", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var violations = new List<string>();
+
+        foreach (var file in csFiles)
+        {
+            var fileName = Path.GetFileName(file);
+
+            // Excepción documentada: el seeder sincroniza el secreto configurado del SuperAdmin.
+            // Rotar ese secreto desde configuración SÍ es un cambio de contraseña real, no un
+            // rehash transparente; por eso usa UpdatePassword (actualiza UpdatedAtUtc).
+            if (fileName == "SuperAdminSeeder.cs")
+            {
+                continue;
+            }
+
+            var lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i];
+                var trimmed = line.Trim();
+                if (trimmed.StartsWith("//", StringComparison.Ordinal) ||
+                    trimmed.StartsWith("/*", StringComparison.Ordinal) ||
+                    trimmed.StartsWith('*'))
+                    continue;
+
+                if (updatePasswordRegex.IsMatch(line))
+                {
+                    var relativePath = Path.GetRelativePath(SolutionDirectory.Root, file);
+                    violations.Add($"{relativePath} (Línea {i + 1}): {trimmed}");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Se detectaron llamadas a 'User.UpdatePassword()' fuera de un flujo real de cambio/restablecimiento de contraseña. " +
+            "El rehash transparente del login debe usar 'User.RehashPassword()'. Solo SuperAdminSeeder (rotación del secreto configurado) " +
+            $"está autorizado hoy:\n{string.Join("\n", violations)}"
+        );
+    }
+
+    [Fact]
     public void ResourceCreationEndpoints_Must_Use_ToCreatedResult_And_Declare_201Created()
     {
         var apiDir = SolutionDirectory.PosApi;

@@ -591,6 +591,28 @@ public class LoginCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_WhenStoredHashNeedsRehash_DoesNotRouteThroughUpdatePassword()
+    {
+        // Arrange: UpdatePassword marca UpdatedAtUtc porque representa un cambio real de
+        // contraseña; RehashPassword no lo hace porque es una migración transparente. Si el
+        // handler usara UpdatePassword, el timestamp dejaría de ser nulo. Esta es la prueba
+        // de comportamiento de que el rehash no pasa por el flujo de cambio de contraseña.
+        var user = CreateActiveTenantUser("rehash-not-update@tenant.com", "Password123!");
+        Assert.Null(user.UpdatedAtUtc);
+        _passwordHasher.NeedsRehashResult = true;
+
+        var command = new LoginCommand("rehash-not-update@tenant.com", "Password123!");
+
+        // Act
+        var result = await _handler.HandleAsync(command, CancellationToken.None);
+
+        // Assert
+        Assert.True(result.IsSuccess);
+        Assert.Equal("HASHED_Password123!", user.PasswordHash.Value);
+        Assert.Null(user.UpdatedAtUtc);
+    }
+
+    [Fact]
     public async Task HandleAsync_WhenStoredHashIsCurrent_DoesNotRehash()
     {
         // Arrange
