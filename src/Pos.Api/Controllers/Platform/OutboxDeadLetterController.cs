@@ -39,8 +39,6 @@ public class OutboxDeadLetterController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<DeadLetterMessageResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<DeadLetterMessageResponse>>> GetDeadLetterMessages(
         [FromQuery] GetDeadLetterMessagesRequest request,
         CancellationToken cancellationToken = default)
@@ -70,8 +68,6 @@ public class OutboxDeadLetterController : ControllerBase
     [HttpPost("reprocess")]
     [ProducesResponseType(typeof(ReprocessDeadLetterMessagesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ReprocessDeadLetterMessagesResponse>> ReprocessDeadLetterMessages(
         [FromBody] ReprocessDeadLetterMessagesRequest request,
         CancellationToken cancellationToken = default)

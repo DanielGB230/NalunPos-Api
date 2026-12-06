@@ -28,8 +28,6 @@ public class AiGovernanceController : ControllerBase
 
     [HttpGet("pending")]
     [ProducesResponseType(typeof(PagedResult<AgentActionRecordDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<AgentActionRecordDto>>> GetPendingActions(
         [FromQuery] GetPendingActionsRequest request,
         CancellationToken cancellationToken = default)
@@ -43,8 +41,6 @@ public class AiGovernanceController : ControllerBase
     [ProducesResponseType(typeof(AgentActionRecordDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ProposeAction(
         [FromBody] ProposeAgentActionRequest request,
         CancellationToken cancellationToken)
@@ -63,8 +59,6 @@ public class AiGovernanceController : ControllerBase
     [ProducesResponseType(typeof(AgentActionRecordDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ReviewAction(
         Guid id,
         [FromBody] ReviewAgentActionRequest request,

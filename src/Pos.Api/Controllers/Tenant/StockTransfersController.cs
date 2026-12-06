@@ -26,8 +26,6 @@ public class StockTransfersController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<StockTransferDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetStockTransfers(
         [FromQuery] GetStockTransfersRequest request,
         CancellationToken cancellationToken = default)
@@ -41,8 +39,6 @@ public class StockTransfersController : ControllerBase
     [ProducesResponseType(typeof(StockTransferDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CreateTransfer(
         [FromBody] CreateStockTransferRequest request,
         CancellationToken cancellationToken)

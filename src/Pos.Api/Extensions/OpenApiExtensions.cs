@@ -15,6 +15,8 @@ public static class OpenApiExtensions
 
         services.AddOpenApi(options =>
         {
+            options.AddOperationTransformer<AuthorizationResponsesOperationTransformer>();
+
             options.AddDocumentTransformer((document, context, cancellationToken) =>
             {
                 var scheme = new OpenApiSecurityScheme

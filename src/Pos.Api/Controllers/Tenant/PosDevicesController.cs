@@ -27,8 +27,6 @@ public class PosDevicesController : ControllerBase
 
     [HttpGet("branch/{branchId:guid}")]
     [ProducesResponseType(typeof(IReadOnlyList<PosDeviceDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<PosDeviceDto>>> GetPosDevicesByBranch(
         Guid branchId,
         CancellationToken cancellationToken)
@@ -41,8 +39,6 @@ public class PosDevicesController : ControllerBase
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(PosDeviceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetPosDeviceById(Guid id, CancellationToken cancellationToken)
     {
         var query = new GetPosDeviceByIdQuery(id);
@@ -55,8 +51,6 @@ public class PosDevicesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> RegisterPosDevice(
         [FromBody] RegisterPosDeviceRequest request,
         CancellationToken cancellationToken)
@@ -69,8 +63,6 @@ public class PosDevicesController : ControllerBase
     [HttpPost("{id:guid}/ping")]
     [ProducesResponseType(typeof(PosDeviceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> PingPosDevice(Guid id, CancellationToken cancellationToken)
     {
         var command = new PingPosDeviceCommand(id);

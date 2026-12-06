@@ -28,8 +28,6 @@ public class InventoryController : ControllerBase
     [ProducesResponseType(typeof(InventoryMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> RecordMovement(
         [FromBody] RecordInventoryMovementRequest request,
         CancellationToken cancellationToken)
@@ -49,8 +47,6 @@ public class InventoryController : ControllerBase
     [HttpGet("products/{productId:guid}/stock")]
     [ProducesResponseType(typeof(ProductStockDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetProductStock(
         Guid productId,
         CancellationToken cancellationToken)
@@ -63,8 +59,6 @@ public class InventoryController : ControllerBase
     [HttpGet("products/{productId:guid}/movements")]
     [ProducesResponseType(typeof(PagedResult<InventoryMovementDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetInventoryHistory(
         Guid productId,
         [FromQuery] GetInventoryHistoryRequest request,

@@ -349,6 +349,8 @@ public class AuthorizationMatrixHttpSqlServerIntegrationTests : IAsyncLifetime, 
         return null;
     }
 
+    internal static List<MatrixRow> ReadMatrixRows() => ReadMatrix().Rows;
+
     private static (List<MatrixRow> Rows, MatrixSummary Summary) ReadMatrix()
     {
         string adrPath = FindAdrPath();
@@ -455,7 +457,7 @@ public class AuthorizationMatrixHttpSqlServerIntegrationTests : IAsyncLifetime, 
     private static string Truncate(string value)
         => value.Length <= 512 ? value : value[..512] + "...";
 
-    private sealed record MatrixRow(
+    internal sealed record MatrixRow(
         string Controller,
         string Action,
         string HttpMethod,
