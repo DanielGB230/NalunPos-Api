@@ -49,6 +49,8 @@ public class ManualTransactionGovernanceTests
 
     [Theory]
     [InlineData("class C { void M(Microsoft.EntityFrameworkCore.DatabaseFacade db) { db.CreateExecutionStrategy(); db.BeginTransaction(); } }")]
+    [InlineData("class C { void M(Microsoft.Data.SqlClient.SqlConnection c) { c.BeginTransaction(); } }")]
+    [InlineData("class C { void M() { var c = new Microsoft.Data.SqlClient.SqlConnection(); c.BeginTransaction(); } }")]
     [InlineData("class C { void M() { var value = 1; } }")]
     [InlineData("// db.BeginTransaction()\nclass C { string s = \"db.BeginTransaction()\"; }")]
     public void Scanner_IgnoresCodeWithStrategyOrWithoutManualTransactions(string code)
