@@ -11,16 +11,21 @@ namespace Pos.Infrastructure.Persistence;
 
 /// <summary>
 /// Implementación SQL Server de <see cref="ITenantAdminConcurrencyGuard"/> basada en
-/// <c>sys.sp_getapplock</c> con propietario de sesión.
+/// <c>sys.sp_getapplock</c> con propietario de transacción.
 /// </summary>
 /// <remarks>
 /// El bloqueo es exclusivo, por tenant y visible para todas las réplicas de la API que
-/// compartan la base de datos. Se adquiere en una conexión dedicada y se libera de forma
-/// explícita al confirmar o al liberar el ámbito, de modo que la lectura del conteo y la
-/// escritura del cambio de rol o de la desactivación forman una única sección crítica.
-/// No abre una transacción de EF Core: la estrategia de reintentos configurada no admite
-/// transacciones iniciadas por el usuario, y el bloqueo de aplicación ya garantiza la
-/// exclusión mutua entre las operaciones cooperantes.
+/// compartan la base de datos. Se adquiere en una conexión dedicada y se libera al confirmar,
+/// al revertir o al romperse la conexión: <c>@LockOwner='Transaction'</c> garantiza que el
+/// bloqueo nunca sobreviva a la transacción, aunque la liberación se cancele o falle con una
+/// excepción distinta de <see cref="SqlException"/>. Con <c>@LockOwner='Session'</c> una
+/// conexión devuelta al pool podía retener el recurso y bloquear a las operaciones siguientes.
+/// </remarks>
+/// <remarks>
+/// La clase tiene una única responsabilidad: excluir mutuamente por tenant la comprobación del
+/// último administrador y su escritura. No abre transacciones de EF Core ni depende de la
+/// estrategia de reintentos del contexto: la transacción es propia de la conexión dedicada y
+/// solo delimita la vida del bloqueo de aplicación.
 /// </remarks>
 public sealed class SqlServerTenantAdminConcurrencyGuard : ITenantAdminConcurrencyGuard
 {
@@ -48,19 +53,31 @@ public sealed class SqlServerTenantAdminConcurrencyGuard : ITenantAdminConcurren
         var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
 
+        SqlTransaction? transaction = null;
+
         try
         {
-            int result = await AcquireApplicationLockAsync(connection, tenantId, cancellationToken);
+            transaction = (SqlTransaction)await connection.BeginTransactionAsync(
+                IsolationLevel.ReadCommitted,
+                cancellationToken);
+
+            int result = await AcquireApplicationLockAsync(connection, transaction, tenantId, cancellationToken);
             if (result < 0)
             {
                 throw new ConcurrencyException(
                     $"No se pudo adquirir el bloqueo exclusivo del tenant '{tenantId}' para proteger al último TenantAdmin (código {result}).");
             }
 
-            return new Scope(connection, tenantId);
+            return new Scope(connection, transaction);
         }
         catch
         {
+            if (transaction is not null)
+            {
+                await RollbackQuietlyAsync(transaction);
+                await transaction.DisposeAsync();
+            }
+
             await connection.DisposeAsync();
             throw;
         }
@@ -68,16 +85,18 @@ public sealed class SqlServerTenantAdminConcurrencyGuard : ITenantAdminConcurren
 
     private static async Task<int> AcquireApplicationLockAsync(
         SqlConnection connection,
+        SqlTransaction transaction,
         Guid tenantId,
         CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             DECLARE @result int;
             EXEC @result = sys.sp_getapplock
                 @Resource = @resource,
                 @LockMode = 'Exclusive',
-                @LockOwner = 'Session',
+                @LockOwner = 'Transaction',
                 @LockTimeout = @lockTimeout;
             SELECT @result;
             """;
@@ -96,25 +115,17 @@ public sealed class SqlServerTenantAdminConcurrencyGuard : ITenantAdminConcurren
             : Convert.ToInt32(value, CultureInfo.InvariantCulture);
     }
 
-    private static async Task ReleaseApplicationLockAsync(
-        SqlConnection connection,
-        Guid tenantId,
-        CancellationToken cancellationToken)
+    private static async Task RollbackQuietlyAsync(SqlTransaction transaction)
     {
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            DECLARE @result int;
-            EXEC @result = sys.sp_releaseapplock
-                @Resource = @resource,
-                @LockOwner = 'Session';
-            SELECT @result;
-            """;
-        command.Parameters.Add(new SqlParameter("@resource", SqlDbType.NVarChar, 255)
+        try
         {
-            Value = BuildResource(tenantId)
-        });
-
-        await command.ExecuteScalarAsync(cancellationToken);
+            await transaction.RollbackAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Si la transacción ya terminó o la conexión se rompió, SQL Server libera el
+            // bloqueo al cerrar la sesión; no hay nada más que revertir.
+        }
     }
 
     private static string BuildResource(Guid tenantId) => $"NalunPos:TenantAdmin:{tenantId:D}";
@@ -122,36 +133,54 @@ public sealed class SqlServerTenantAdminConcurrencyGuard : ITenantAdminConcurren
     private sealed class Scope : ITenantAdminConcurrencyGuardScope
     {
         private SqlConnection? _connection;
-        private readonly Guid _tenantId;
+        private SqlTransaction? _transaction;
 
-        public Scope(SqlConnection connection, Guid tenantId)
+        public Scope(SqlConnection connection, SqlTransaction transaction)
         {
             _connection = connection;
-            _tenantId = tenantId;
+            _transaction = transaction;
         }
 
-        public Task CommitAsync(CancellationToken cancellationToken = default)
-            => ReleaseAsync(cancellationToken);
-
-        public ValueTask DisposeAsync() => new(ReleaseAsync(CancellationToken.None));
-
-        private async Task ReleaseAsync(CancellationToken cancellationToken)
+        public async Task CommitAsync(CancellationToken cancellationToken = default)
         {
-            SqlConnection? connection = Interlocked.Exchange(ref _connection, null);
-            if (connection is null)
+            SqlTransaction? transaction = Interlocked.Exchange(ref _transaction, null);
+            if (transaction is null)
             {
                 return;
             }
 
             try
             {
-                await ReleaseApplicationLockAsync(connection, _tenantId, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
-            catch (SqlException)
+            catch
             {
-                // Si la conexión ya no está disponible, el servidor libera el bloqueo al cerrarla.
+                await RollbackQuietlyAsync(transaction);
+                throw;
             }
             finally
+            {
+                await transaction.DisposeAsync();
+                await DisposeConnectionAsync();
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            SqlTransaction? transaction = Interlocked.Exchange(ref _transaction, null);
+            if (transaction is not null)
+            {
+                await RollbackQuietlyAsync(transaction);
+                await transaction.DisposeAsync();
+            }
+
+            await DisposeConnectionAsync();
+        }
+
+        private async Task DisposeConnectionAsync()
+        {
+            SqlConnection? connection = Interlocked.Exchange(ref _connection, null);
+            if (connection is not null)
             {
                 await connection.DisposeAsync();
             }
