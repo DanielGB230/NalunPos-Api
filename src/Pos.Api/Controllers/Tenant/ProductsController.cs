@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Products.Commands;
@@ -26,6 +27,7 @@ public class ProductsController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetProductsQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<ProductDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<ProductDto>>> GetProducts(
@@ -43,6 +45,7 @@ public class ProductsController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetProductByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -53,6 +56,7 @@ public class ProductsController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateProductCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -76,6 +80,7 @@ public class ProductsController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetProductById), p => p.Id);
     }
 
+    [UseCase<UpdateProductCommand>]
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -96,6 +101,7 @@ public class ProductsController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<UpdateProductPriceCommand>]
     [HttpPatch("{id:guid}/price")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -114,6 +120,8 @@ public class ProductsController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ActivateProductCommand>]
+    [UseCase<DeactivateProductCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

@@ -1,6 +1,4 @@
 using System.Reflection;
-using System.Reflection.Emit;
-using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -12,23 +10,16 @@ using Pos.Application.Common.Attributes;
 namespace Pos.Api.Extensions;
 
 /// <summary>
-/// Deriva centralmente las respuestas 401/403 del documento OpenAPI a partir de los mismos
-/// metadatos de autorización que publica la matriz del ADR 0039: los atributos
-/// <c>[HasPermission]</c>, <c>[AuthenticatedOnly]</c> y <c>[PublicUseCase]</c> de los comandos y
-/// consultas que despacha cada acción.
+/// Deriva las respuestas 401/403 del documento OpenAPI desde los casos de uso declarados
+/// explícitamente por cada acción mediante <c>[UseCase&lt;T&gt;]</c>.
 /// </summary>
 /// <remarks>
-/// Regla de derivación:
 /// <list type="bullet">
 /// <item><c>[HasPermission]</c> → <c>401</c> y <c>403</c>.</item>
 /// <item><c>[AuthenticatedOnly]</c> → <c>401</c>.</item>
-/// <item><c>[PublicUseCase]</c> y <c>[AllowAnonymous]</c> → ninguna respuesta de autorización.</item>
+/// <item><c>[PublicUseCase]</c> → las respuestas declaradas en sus propiedades de metadato.</item>
+/// <item><c>[AllowAnonymous]</c> → ninguna respuesta de autorización.</item>
 /// </list>
-/// Los flujos públicos de autenticación conservan además sus fallos de credenciales/estado
-/// (<c>401</c> en login, refresh y logout; <c>403</c> en login y refresh) porque son respuestas
-/// de negocio documentadas en los ADR 0024, 0030 y 0032 y ya probadas por HTTP; no son
-/// respuestas de autorización de la matriz. Se declaran aquí de forma central para no degradar
-/// el contrato al retirar los atributos manuales de las acciones.
 /// </remarks>
 internal sealed class AuthorizationResponsesOperationTransformer : IOpenApiOperationTransformer
 {
@@ -39,25 +30,6 @@ internal sealed class AuthorizationResponsesOperationTransformer : IOpenApiOpera
         "text/plain"
     ];
 
-    private static readonly Dictionary<short, OpCode> s_opCodes = typeof(OpCodes)
-        .GetFields(BindingFlags.Public | BindingFlags.Static)
-        .Where(field => field.FieldType == typeof(OpCode))
-        .Select(field => (OpCode)field.GetValue(null)!)
-        .ToDictionary(opCode => opCode.Value);
-
-    private static readonly HashSet<string> s_publicAuthenticationUseCasesWithForbidden = new(StringComparer.Ordinal)
-    {
-        "LoginCommand",
-        "RefreshTokenCommand"
-    };
-
-    private static readonly HashSet<string> s_publicAuthenticationUseCasesWithUnauthorized = new(StringComparer.Ordinal)
-    {
-        "LoginCommand",
-        "RefreshTokenCommand",
-        "LogoutCommand"
-    };
-
     public Task TransformAsync(
         OpenApiOperation operation,
         OpenApiOperationTransformerContext context,
@@ -66,7 +38,6 @@ internal sealed class AuthorizationResponsesOperationTransformer : IOpenApiOpera
         (bool unauthorized, bool forbidden) = ResolveResponses(context.Description);
 
         operation.Responses ??= new OpenApiResponses();
-
         List<string> contentTypes = ResolveContentTypes(context.Description);
 
         if (unauthorized)
@@ -89,29 +60,30 @@ internal sealed class AuthorizationResponsesOperationTransformer : IOpenApiOpera
             return (false, false);
         }
 
-        List<Type> useCases = ResolveDispatchedUseCases(controllerAction.MethodInfo);
+        Type[] useCases = controllerAction.MethodInfo
+            .GetCustomAttributes<UseCaseAttribute>(inherit: true)
+            .Select(attribute => attribute.UseCaseType)
+            .ToArray();
 
-        bool allowAnonymous = IsAllowAnonymous(controllerAction);
+        PublicUseCaseAttribute[] publicUseCases = useCases
+            .Select(type => type.GetCustomAttribute<PublicUseCaseAttribute>(inherit: true))
+            .Where(attribute => attribute is not null)
+            .Select(attribute => attribute!)
+            .ToArray();
 
-        bool isPublicUseCase = useCases.Any(type =>
-            type.GetCustomAttribute<PublicUseCaseAttribute>(inherit: true) is not null);
-
-        if (isPublicUseCase)
+        if (publicUseCases.Length > 0)
         {
             return (
-                useCases.Any(type => s_publicAuthenticationUseCasesWithUnauthorized.Contains(type.Name)),
-                useCases.Any(type => s_publicAuthenticationUseCasesWithForbidden.Contains(type.Name)));
+                publicUseCases.Any(attribute => attribute.ReturnsUnauthorized),
+                publicUseCases.Any(attribute => attribute.ReturnsForbidden));
         }
 
-        if (allowAnonymous)
+        if (IsAllowAnonymous(controllerAction))
         {
             return (false, false);
         }
 
-        bool hasPermission = useCases.Any(type =>
-            type.GetCustomAttributes<HasPermissionAttribute>(inherit: true).Any());
-
-        if (hasPermission)
+        if (useCases.Any(type => type.GetCustomAttributes<HasPermissionAttribute>(inherit: true).Any()))
         {
             return (true, true);
         }
@@ -130,134 +102,6 @@ internal sealed class AuthorizationResponsesOperationTransformer : IOpenApiOpera
                || controllerAction.ControllerTypeInfo
                    .GetCustomAttributes<Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute>(inherit: true)
                    .Any();
-    }
-
-    private static List<Type> ResolveDispatchedUseCases(MethodInfo method)
-    {
-        var useCases = new List<Type>();
-
-        foreach (MethodInfo target in EnumerateScanTargets(method))
-        {
-            ScanMethod(target, useCases);
-        }
-
-        return useCases;
-    }
-
-    private static IEnumerable<MethodInfo> EnumerateScanTargets(MethodInfo method)
-    {
-        yield return method;
-
-        // Las acciones async se compilan a una máquina de estados: el cuerpo original (donde
-        // se construyen los comandos/consultas) vive en MoveNext, no en el método declarado.
-        AsyncStateMachineAttribute? asyncStateMachine =
-            method.GetCustomAttribute<AsyncStateMachineAttribute>();
-
-        if (asyncStateMachine is not null)
-        {
-            MethodInfo? moveNext = asyncStateMachine.StateMachineType.GetMethod(
-                "MoveNext",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-
-            if (moveNext is not null)
-            {
-                yield return moveNext;
-            }
-        }
-    }
-
-    private static void ScanMethod(MethodInfo method, List<Type> useCases)
-    {
-        MethodBody? body = method.GetMethodBody();
-        byte[]? il = body?.GetILAsByteArray();
-        if (il is null || il.Length == 0)
-        {
-            return;
-        }
-
-        int index = 0;
-
-        while (index < il.Length)
-        {
-            short value = il[index++];
-            if (value == 0xFE && index < il.Length)
-            {
-                value = (short)(0xFE00 | il[index++]);
-            }
-
-            if (!s_opCodes.TryGetValue(value, out OpCode opCode))
-            {
-                break;
-            }
-
-            if (opCode == OpCodes.Newobj)
-            {
-                int metadataToken = ReadInt32(il, index);
-                Type? type = TryResolveCreatedType(method, metadataToken);
-                if (type is not null && IsUseCase(type) && !useCases.Contains(type))
-                {
-                    useCases.Add(type);
-                }
-            }
-
-            index += OperandSize(opCode.OperandType, il, index);
-        }
-    }
-
-    private static Type? TryResolveCreatedType(MethodInfo method, int metadataToken)
-    {
-        try
-        {
-            MethodBase? constructor = method.Module.ResolveMethod(
-                metadataToken,
-                method.DeclaringType?.GetGenericArguments(),
-                method.GetGenericArguments());
-
-            return constructor?.DeclaringType;
-        }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-    }
-
-    private static bool IsUseCase(Type type)
-    {
-        if (type.Namespace is null ||
-            !type.Namespace.StartsWith("Pos.Application", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        return type.Name.EndsWith("Command", StringComparison.Ordinal)
-               || type.Name.EndsWith("Query", StringComparison.Ordinal);
-    }
-
-    private static int OperandSize(OperandType operandType, byte[] il, int index)
-    {
-        return operandType switch
-        {
-            OperandType.InlineNone => 0,
-            OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1,
-            OperandType.InlineVar => 2,
-            OperandType.InlineBrTarget
-                or OperandType.InlineField
-                or OperandType.InlineI
-                or OperandType.InlineMethod
-                or OperandType.InlineSig
-                or OperandType.InlineString
-                or OperandType.InlineTok
-                or OperandType.InlineType
-                or OperandType.ShortInlineR => 4,
-            OperandType.InlineI8 or OperandType.InlineR => 8,
-            OperandType.InlineSwitch => 4 + (4 * ReadInt32(il, index)),
-            _ => 0
-        };
-    }
-
-    private static int ReadInt32(byte[] il, int index)
-    {
-        return BitConverter.ToInt32(il, index);
     }
 
     private static List<string> ResolveContentTypes(ApiDescription description)

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Inventory.DTOs;
@@ -29,6 +30,7 @@ public class WarehousesController : ControllerBase
     }
 
     /// <summary>Lista todos los almacenes activos del tenant.</summary>
+    [UseCase<GetWarehousesQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<WarehouseDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetWarehouses(CancellationToken cancellationToken)
@@ -41,6 +43,7 @@ public class WarehousesController : ControllerBase
     /// <summary>
     /// Stock actual de todos los productos en un almacén (vista de Stock Actual del Inventario).
     /// </summary>
+    [UseCase<GetStockLevelsByWarehouseQuery>]
     [HttpGet("{warehouseId:guid}/stock")]
     [ProducesResponseType(typeof(PagedResult<StockLevelDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -62,6 +65,7 @@ public class WarehousesController : ControllerBase
     /// <summary>
     /// Kardex de movimientos de un almacén (historial completo de entradas/salidas/ajustes/traspasos).
     /// </summary>
+    [UseCase<GetWarehouseMovementsQuery>]
     [HttpGet("{warehouseId:guid}/movements")]
     [ProducesResponseType(typeof(PagedResult<InventoryMovementDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -83,6 +87,7 @@ public class WarehousesController : ControllerBase
     }
 
     /// <summary>Crea un nuevo almacén para el tenant activo.</summary>
+    [UseCase<CreateWarehouseCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(WarehouseDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

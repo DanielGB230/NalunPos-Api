@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Suppliers.Commands;
@@ -24,6 +25,7 @@ public class SuppliersController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetSuppliersQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<SupplierDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<SupplierDto>>> GetSuppliers(
@@ -40,6 +42,7 @@ public class SuppliersController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetSupplierByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(SupplierDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -50,6 +53,7 @@ public class SuppliersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateSupplierCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(SupplierDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -74,6 +78,7 @@ public class SuppliersController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetSupplierById), s => s.Id);
     }
 
+    [UseCase<UpdateSupplierCommand>]
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(SupplierDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -101,6 +106,8 @@ public class SuppliersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ActivateSupplierCommand>]
+    [UseCase<DeactivateSupplierCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

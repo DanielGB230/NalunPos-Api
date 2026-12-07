@@ -9,7 +9,7 @@ namespace Pos.Application.Authentication.Commands.Login;
 /// Command para solicitar la autenticación de un usuario con credenciales (email + password).
 /// </summary>
 [AllowsNoTenant]
-[PublicUseCase]
+[PublicUseCase(ReturnsUnauthorized = true, ReturnsForbidden = true)]
 public record LoginCommand(
     string Email,
     string Password

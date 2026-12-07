@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Platform.Tenants.Commands.ActivateTenant;
@@ -37,6 +38,7 @@ public class TenantsController : ControllerBase
     /// <summary>
     /// Obtiene la lista paginada de Tenants registradas en la plataforma.
     /// </summary>
+    [UseCase<GetTenantsQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<TenantDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<TenantDto>>> GetTenants(
@@ -58,6 +60,7 @@ public class TenantsController : ControllerBase
     /// <param name="request">Request con datos del tenant y credenciales del administrador inicial</param>
     /// <param name="cancellationToken">Token de cancelación</param>
     /// <returns>ID (Guid) del nuevo Tenant creado</returns>
+    [UseCase<CreateTenantCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -84,6 +87,8 @@ public class TenantsController : ControllerBase
     /// <param name="request">Request con el estado destino</param>
     /// <param name="cancellationToken">Token de cancelación</param>
     /// <returns><c>true</c> si la transición se aplicó correctamente</returns>
+    [UseCase<ActivateTenantCommand>]
+    [UseCase<SuspendTenantCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

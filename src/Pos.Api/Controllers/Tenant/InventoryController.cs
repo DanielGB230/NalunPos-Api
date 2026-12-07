@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Inventory.Commands;
@@ -24,6 +25,7 @@ public class InventoryController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<RecordInventoryMovementCommand>]
     [HttpPost("movements")]
     [ProducesResponseType(typeof(InventoryMovementDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -44,6 +46,7 @@ public class InventoryController : ControllerBase
         return this.ToCreatedResult(result, m => m.Id);
     }
 
+    [UseCase<GetProductStockQuery>]
     [HttpGet("products/{productId:guid}/stock")]
     [ProducesResponseType(typeof(ProductStockDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -56,6 +59,7 @@ public class InventoryController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<GetInventoryHistoryQuery>]
     [HttpGet("products/{productId:guid}/movements")]
     [ProducesResponseType(typeof(PagedResult<InventoryMovementDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

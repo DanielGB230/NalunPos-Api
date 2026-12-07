@@ -7,6 +7,7 @@ using Pos.Api.Extensions;
 using Pos.Application.AI.Commands;
 using Pos.Application.AI.DTOs;
 using Pos.Application.AI.Queries;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 
@@ -26,6 +27,7 @@ public class AiGovernanceController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetPendingAgentActionsQuery>]
     [HttpGet("pending")]
     [ProducesResponseType(typeof(PagedResult<AgentActionRecordDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<AgentActionRecordDto>>> GetPendingActions(
@@ -37,6 +39,7 @@ public class AiGovernanceController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<ProposeAgentActionCommand>]
     [HttpPost("propose")]
     [ProducesResponseType(typeof(AgentActionRecordDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -55,6 +58,7 @@ public class AiGovernanceController : ControllerBase
         return this.ToCreatedResult(result, a => a.Id);
     }
 
+    [UseCase<ReviewAgentActionCommand>]
     [HttpPatch("{id:guid}/review")]
     [ProducesResponseType(typeof(AgentActionRecordDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

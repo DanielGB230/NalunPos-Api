@@ -8,6 +8,7 @@ using Pos.Application.Authentication.Commands.Login;
 using Pos.Application.Authentication.Commands.Logout;
 using Pos.Application.Authentication.Commands.RefreshToken;
 using Pos.Application.Authentication.Queries.GetCurrentUser;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Options;
 
@@ -49,6 +50,7 @@ public class AuthController : ControllerBase
     /// <param name="cancellationToken">Token de cancelación</param>
     /// <returns>Respuesta con Token JWT y datos de perfil (cookie de refresh en la respuesta); en error, ProblemDetails sin tocar la cookie</returns>
     [AllowAnonymous]
+    [UseCase<LoginCommand>]
     [HttpPost("login")]
     [EnableRateLimiting("AuthPolicy")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
@@ -79,6 +81,7 @@ public class AuthController : ControllerBase
     /// <param name="cancellationToken">Token de cancelación</param>
     /// <returns>200 con LoginResponse y nueva cookie; 401 Auth.RefreshTokenInvalid con la cookie limpiada; 401 Auth.UserInvalid y 403 sin tocar la cookie; 409 en rotación concurrente sin tocar la cookie</returns>
     [AllowAnonymous]
+    [UseCase<RefreshTokenCommand>]
     [HttpPost("refresh")]
     [EnableRateLimiting("RefreshPolicy")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
@@ -100,6 +103,7 @@ public class AuthController : ControllerBase
     /// <param name="cancellationToken">Token de cancelación</param>
     /// <returns>204 No Content</returns>
     [AllowAnonymous]
+    [UseCase<LogoutCommand>]
     [HttpPost("logout")]
     [EnableRateLimiting("AuthPolicy")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -122,6 +126,7 @@ public class AuthController : ControllerBase
     /// <param name="cancellationToken">Token de cancelación</param>
     /// <returns>200 con CurrentUserResponse; 401 si no autenticado o identidad inconsistente</returns>
     [Authorize]
+    [UseCase<GetCurrentUserQuery>]
     [HttpGet("me")]
     [ProducesResponseType(typeof(CurrentUserResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Me(CancellationToken cancellationToken)

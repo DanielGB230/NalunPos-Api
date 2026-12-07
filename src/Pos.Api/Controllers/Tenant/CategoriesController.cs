@@ -7,6 +7,7 @@ using Pos.Api.Extensions;
 using Pos.Application.Categories.Commands;
 using Pos.Application.Categories.DTOs;
 using Pos.Application.Categories.Queries;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 
@@ -26,6 +27,7 @@ public class CategoriesController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetCategoriesQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<CategoryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<CategoryDto>>> GetCategories(
@@ -42,6 +44,7 @@ public class CategoriesController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetCategoryByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -52,6 +55,7 @@ public class CategoriesController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateCategoryCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -65,6 +69,7 @@ public class CategoriesController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetCategoryById), c => c.Id);
     }
 
+    [UseCase<UpdateCategoryCommand>]
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(CategoryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -80,6 +85,8 @@ public class CategoriesController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ActivateCategoryCommand>]
+    [UseCase<DeactivateCategoryCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

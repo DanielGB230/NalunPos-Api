@@ -7,6 +7,7 @@ using Pos.Api.Extensions;
 using Pos.Application.Branches.Commands;
 using Pos.Application.Branches.DTOs;
 using Pos.Application.Branches.Queries;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 
 namespace Pos.Api.Controllers.Tenant;
@@ -25,6 +26,7 @@ public class BranchesController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetBranchesQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<BranchDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<BranchDto>>> GetBranches(
@@ -36,6 +38,7 @@ public class BranchesController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetBranchByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(BranchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -46,6 +49,7 @@ public class BranchesController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateBranchCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(BranchDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -66,6 +70,7 @@ public class BranchesController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetBranchById), b => b.Id);
     }
 
+    [UseCase<UpdateBranchCommand>]
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(BranchDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -89,6 +94,8 @@ public class BranchesController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ActivateBranchCommand>]
+    [UseCase<DeactivateBranchCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

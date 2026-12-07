@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Users.Commands;
@@ -24,6 +25,7 @@ public class UsersController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetUsersQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<UserDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<UserDto>>> GetUsers(
@@ -40,6 +42,7 @@ public class UsersController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetUserByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -50,6 +53,7 @@ public class UsersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateUserCommand>]
     [HttpPost]
     [EnableRateLimiting("SensitiveOperationsPolicy")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status201Created)]
@@ -71,6 +75,7 @@ public class UsersController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetUserById), u => u.Id);
     }
 
+    [UseCase<UpdateUserCommand>]
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -91,6 +96,7 @@ public class UsersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<UpdateUserRoleCommand>]
     [HttpPatch("{id:guid}/role")]
     [EnableRateLimiting("SensitiveOperationsPolicy")]
     [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
@@ -110,6 +116,8 @@ public class UsersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ActivateUserCommand>]
+    [UseCase<DeactivateUserCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

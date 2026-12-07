@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Invoicing.Commands;
 using Pos.Application.Invoicing.DTOs;
@@ -23,6 +24,7 @@ public class InvoicesController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<IssueInvoiceCommand>]
     [HttpPost]
     [EnableRateLimiting("SensitiveOperationsPolicy")]
     [ProducesResponseType(typeof(InvoiceDto), StatusCodes.Status201Created)]
@@ -43,6 +45,7 @@ public class InvoicesController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetInvoiceById), i => i.Id);
     }
 
+    [UseCase<GetInvoiceByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(InvoiceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -53,6 +56,7 @@ public class InvoicesController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ReconcileInvoiceCommand>]
     [HttpPost("{id:guid}/reconcile")]
     [ProducesResponseType(typeof(InvoiceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

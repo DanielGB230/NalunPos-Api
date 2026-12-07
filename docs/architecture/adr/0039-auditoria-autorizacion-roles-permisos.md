@@ -14,8 +14,8 @@ Toda la superficie HTTP se audita contra una **matriz reproducible** endpoint ×
 
 La matriz se obtiene de dos fuentes y se cruza por nombre de caso de uso:
 
-1. **Controladores y rutas:** análisis sintáctico con Roslyn sobre `src/Pos.Api` (`AuthorizationMatrixGenerator`). Se extraen el verbo HTTP, la plantilla de ruta, el caso de uso despachado por cada acción y los atributos `[AllowAnonymous]`/`.AllowAnonymous()`.
-2. **Protección, permiso y ámbito:** reflexión sobre los tipos de comando/consulta de `Pos.Application` (`[HasPermission]`, `[AuthenticatedOnly]`, `[PublicUseCase]`, `[RequiresTenant]`, `[AllowsNoTenant]`).
+1. **Controladores y rutas:** análisis sintáctico con Roslyn sobre `src/Pos.Api` (`AuthorizationMatrixGenerator`). Se extraen el verbo HTTP, la plantilla de ruta y los atributos `[AllowAnonymous]`/`.AllowAnonymous()`. Desde F1.J.0.b.3, cada acción declara sus casos de uso con `[UseCase<T>]`; la matriz lee ese metadato y `ControllerUseCaseScanner` comprueba que coincida exactamente con los comandos/consultas construidos y despachados por el cuerpo.
+2. **Protección, permiso y ámbito:** reflexión sobre los tipos de comando/consulta de `Pos.Application` (`[HasPermission]`, `[AuthenticatedOnly]`, `[PublicUseCase]`, `[RequiresTenant]`, `[AllowsNoTenant]`). Las respuestas 401/403 de los flujos públicos se declaran en `PublicUseCaseAttribute`, sin listas de nombres en el transformador OpenAPI.
 
 La regeneración se ejecuta con `scripts/generate-authorization-matrix.ps1`, que corre la prueba `AuthorizationMatrixTests.Matrix_RegenerationScript_CanWriteOutput` y escribe el documento entre los marcadores `BEGIN/END AUTHORIZATION MATRIX`. La prueba `AuthorizationMatrixTests.Matrix_MustMatch_Adr0039Snapshot` falla si la matriz publicada no coincide con el código; `Matrix_MustNotContain_UseCasesWithoutProtection` falla si aparece un endpoint sin protección. Por tanto, la matriz no puede quedar desactualizada en silencio.
 

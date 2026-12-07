@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Roles.Commands;
 using Pos.Application.Roles.DTOs;
@@ -23,6 +24,7 @@ public class RolesController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetRolesQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<RoleDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<RoleDto>>> GetRoles(CancellationToken cancellationToken)
@@ -32,6 +34,7 @@ public class RolesController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<CreateRoleCommand>]
     [HttpPost]
     [EnableRateLimiting("SensitiveOperationsPolicy")]
     [ProducesResponseType(typeof(RoleDto), StatusCodes.Status201Created)]

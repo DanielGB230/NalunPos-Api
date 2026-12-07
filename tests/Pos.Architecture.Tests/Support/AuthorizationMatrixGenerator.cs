@@ -15,7 +15,9 @@ public sealed record AuthorizationMatrixRow(
     string Protection,
     string Permission,
     string Scope,
-    string Anonymous);
+    string Anonymous,
+    bool ReturnsUnauthorized = false,
+    bool ReturnsForbidden = false);
 
 /// <summary>
 /// Genera la matriz reproducible endpoint × protección × permiso × ámbito a partir del código
@@ -63,7 +65,9 @@ public static class AuthorizationMatrixGenerator
 
                     string route = NormalizeRoute(CombineRoute(controllerRoute, http.Value.Template));
                     bool allowAnonymous = controllerAnonymous || HasAttribute(method.AttributeLists, "AllowAnonymous");
-                    var useCaseNames = FindDispatchedUseCaseNames(method);
+                    var useCaseNames = ControllerUseCaseScanner
+                        .AnalyzeMethod(file.FilePath, controller, method)
+                        .DeclaredUseCases;
 
                     if (useCaseNames.Count == 0)
                     {
@@ -162,7 +166,8 @@ public static class AuthorizationMatrixGenerator
             .Select(attribute => attribute.Permission)
             .ToList();
 
-        bool isPublic = useCaseType.GetCustomAttribute<PublicUseCaseAttribute>() is not null;
+        PublicUseCaseAttribute? publicUseCase = useCaseType.GetCustomAttribute<PublicUseCaseAttribute>();
+        bool isPublic = publicUseCase is not null;
         bool isAuthenticatedOnly = useCaseType.GetCustomAttribute<AuthenticatedOnlyAttribute>() is not null;
         bool requiresTenant = useCaseType.GetCustomAttribute<RequiresTenantAttribute>() is not null;
         bool allowsNoTenant = useCaseType.GetCustomAttribute<AllowsNoTenantAttribute>() is not null;
@@ -218,7 +223,9 @@ public static class AuthorizationMatrixGenerator
             protection,
             permissions.Count > 0 ? string.Join(", ", permissions) : "—",
             scope,
-            allowAnonymous ? "sí" : "no");
+            allowAnonymous ? "sí" : "no",
+            publicUseCase?.ReturnsUnauthorized ?? false,
+            publicUseCase?.ReturnsForbidden ?? false);
     }
 
     private static Type ResolveUseCase(
@@ -241,28 +248,6 @@ public static class AuthorizationMatrixGenerator
         }
 
         return matches[0];
-    }
-
-    private static List<string> FindDispatchedUseCaseNames(MethodDeclarationSyntax method)
-    {
-        var names = new List<string>();
-        foreach (var creation in method.DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
-        {
-            string typeName = creation.Type.ToString();
-            if (typeName.Contains('.'))
-            {
-                typeName = typeName[(typeName.LastIndexOf('.') + 1)..];
-            }
-
-            if ((typeName.EndsWith("Command", StringComparison.Ordinal) ||
-                 typeName.EndsWith("Query", StringComparison.Ordinal)) &&
-                !names.Contains(typeName, StringComparer.Ordinal))
-            {
-                names.Add(typeName);
-            }
-        }
-
-        return names;
     }
 
     private static bool IsController(ClassDeclarationSyntax classDeclaration)

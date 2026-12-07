@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.PosDevices.Commands;
 using Pos.Application.PosDevices.DTOs;
@@ -25,6 +26,7 @@ public class PosDevicesController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetPosDevicesByBranchQuery>]
     [HttpGet("branch/{branchId:guid}")]
     [ProducesResponseType(typeof(IReadOnlyList<PosDeviceDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<PosDeviceDto>>> GetPosDevicesByBranch(
@@ -36,6 +38,7 @@ public class PosDevicesController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetPosDeviceByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(PosDeviceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -46,6 +49,7 @@ public class PosDevicesController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<RegisterPosDeviceCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(PosDeviceDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -60,6 +64,7 @@ public class PosDevicesController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetPosDeviceById), d => d.Id);
     }
 
+    [UseCase<PingPosDeviceCommand>]
     [HttpPost("{id:guid}/ping")]
     [ProducesResponseType(typeof(PosDeviceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

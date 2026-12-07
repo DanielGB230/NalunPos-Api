@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Notifications.Commands;
@@ -26,6 +27,7 @@ public class NotificationsController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetUserNotificationsQuery>]
     [HttpGet("user/{userId:guid}")]
     [ProducesResponseType(typeof(PagedResult<SystemNotificationDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<SystemNotificationDto>>> GetUserNotifications(
@@ -43,6 +45,7 @@ public class NotificationsController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<CreateSystemNotificationCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(SystemNotificationDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -56,6 +59,7 @@ public class NotificationsController : ControllerBase
         return this.ToCreatedResult(result, n => n.Id);
     }
 
+    [UseCase<MarkNotificationAsReadCommand>]
     [HttpPost("{id:guid}/read")]
     [ProducesResponseType(typeof(SystemNotificationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

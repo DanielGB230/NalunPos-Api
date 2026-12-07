@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,7 @@ public class DemandForecastController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetDemandForecastQuery>]
     [HttpGet("{productId:guid}")]
     [ProducesResponseType(typeof(DemandForecastDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

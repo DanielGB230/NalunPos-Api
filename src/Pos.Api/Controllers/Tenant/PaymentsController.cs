@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Payments.Commands;
 using Pos.Application.Payments.DTOs;
@@ -23,6 +24,7 @@ public class PaymentsController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<ProcessPaymentCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -42,6 +44,7 @@ public class PaymentsController : ControllerBase
         return this.ToCreatedResult(result, p => p.Id);
     }
 
+    [UseCase<GetPaymentsBySaleIdQuery>]
     [HttpGet("sale/{saleId:guid}")]
     [ProducesResponseType(typeof(IReadOnlyList<PaymentDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<PaymentDto>>> GetPaymentsBySaleId(

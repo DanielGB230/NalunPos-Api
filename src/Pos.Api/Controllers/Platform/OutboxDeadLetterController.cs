@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Contracts.Responses;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Platform.Outbox.Commands;
@@ -36,6 +37,7 @@ public class OutboxDeadLetterController : ControllerBase
     /// <summary>
     /// Consulta los mensajes del Outbox transaccional que se encuentran en estado Dead-Letter con paginación estándar.
     /// </summary>
+    [UseCase<GetDeadLetterMessagesQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<DeadLetterMessageResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -65,6 +67,7 @@ public class OutboxDeadLetterController : ControllerBase
     /// <summary>
     /// Reactiva una lista de mensajes en Dead-Letter para su reprocesamiento en el Outbox transaccional.
     /// </summary>
+    [UseCase<ReprocessDeadLetterMessagesCommand>]
     [HttpPost("reprocess")]
     [ProducesResponseType(typeof(ReprocessDeadLetterMessagesResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

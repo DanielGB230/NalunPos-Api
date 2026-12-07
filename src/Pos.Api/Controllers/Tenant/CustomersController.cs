@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Customers.Commands;
@@ -24,6 +25,7 @@ public class CustomersController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetCustomersQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<CustomerDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<CustomerDto>>> GetCustomers(
@@ -40,6 +42,7 @@ public class CustomersController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetCustomerByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -50,6 +53,7 @@ public class CustomersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateCustomerCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -73,6 +77,7 @@ public class CustomersController : ControllerBase
         return this.ToCreatedResult(result, nameof(GetCustomerById), c => c.Id);
     }
 
+    [UseCase<UpdateCustomerCommand>]
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(CustomerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -99,6 +104,8 @@ public class CustomersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ActivateCustomerCommand>]
+    [UseCase<DeactivateCustomerCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

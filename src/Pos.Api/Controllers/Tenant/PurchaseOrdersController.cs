@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.PurchaseOrders.Commands;
 using Pos.Application.PurchaseOrders.DTOs;
@@ -23,6 +24,7 @@ public class PurchaseOrdersController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetPurchaseOrdersQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(Pos.Application.Common.Models.PagedResult<PurchaseOrderDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPurchaseOrders(
@@ -34,6 +36,7 @@ public class PurchaseOrdersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreatePurchaseOrderCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(PurchaseOrderDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -54,6 +57,7 @@ public class PurchaseOrdersController : ControllerBase
         return this.ToCreatedResult(result, p => p.Id);
     }
 
+    [UseCase<SendPurchaseOrderCommand>]
     [HttpPatch("{id:guid}/send")]
     [ProducesResponseType(typeof(PurchaseOrderDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -66,6 +70,7 @@ public class PurchaseOrdersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<ReceivePurchaseOrderCommand>]
     [HttpPatch("{id:guid}/receive")]
     [ProducesResponseType(typeof(PurchaseOrderDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

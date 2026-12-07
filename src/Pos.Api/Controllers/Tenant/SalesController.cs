@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Sales.Commands;
@@ -24,6 +25,7 @@ public class SalesController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetSalesQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<SaleDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<SaleDto>>> GetSales(
@@ -42,6 +44,7 @@ public class SalesController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetSaleByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(SaleDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -52,6 +55,7 @@ public class SalesController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateSaleCommand>]
     [HttpPost]
     [EnableRateLimiting("PosCheckoutPolicy")]
     [ProducesResponseType(typeof(SaleDto), StatusCodes.Status201Created)]

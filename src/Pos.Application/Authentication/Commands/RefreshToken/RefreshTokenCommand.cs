@@ -11,5 +11,5 @@ namespace Pos.Application.Authentication.Commands.RefreshToken;
 /// y lo inyecta en el command.
 /// </summary>
 [AllowsNoTenant]
-[PublicUseCase]
+[PublicUseCase(ReturnsUnauthorized = true, ReturnsForbidden = true)]
 public sealed record RefreshTokenCommand(string RefreshToken) : ICommand<Result<LoginResponse>>;

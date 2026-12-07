@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.StockTransfers.Commands;
@@ -24,6 +25,7 @@ public class StockTransfersController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetStockTransfersQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<StockTransferDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStockTransfers(
@@ -35,6 +37,7 @@ public class StockTransfersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CreateStockTransferCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(StockTransferDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

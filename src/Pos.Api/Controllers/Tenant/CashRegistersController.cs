@@ -6,6 +6,7 @@ using Pos.Api.Extensions;
 using Pos.Application.CashRegisters.Commands;
 using Pos.Application.CashRegisters.DTOs;
 using Pos.Application.CashRegisters.Queries;
+using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
 
 namespace Pos.Api.Controllers.Tenant;
@@ -23,6 +24,7 @@ public class CashRegistersController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetCashRegistersQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(IReadOnlyList<CashRegisterDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CashRegisterDto>>> GetCashRegisters(CancellationToken cancellationToken)
@@ -32,6 +34,7 @@ public class CashRegistersController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<CreateCashRegisterCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(CashRegisterDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -45,6 +48,7 @@ public class CashRegistersController : ControllerBase
         return this.ToCreatedResult(result, c => c.Id);
     }
 
+    [UseCase<OpenCashRegisterSessionCommand>]
     [HttpPost("{registerId:guid}/sessions/open")]
     [ProducesResponseType(typeof(CashRegisterSessionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -60,6 +64,7 @@ public class CashRegistersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<CloseCashRegisterSessionCommand>]
     [HttpPost("sessions/{sessionId:guid}/close")]
     [ProducesResponseType(typeof(CashRegisterSessionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -74,6 +79,7 @@ public class CashRegistersController : ControllerBase
         return this.ToActionResult(result);
     }
 
+    [UseCase<GetActiveSessionQuery>]
     [HttpGet("{registerId:guid}/active-session")]
     [ProducesResponseType(typeof(CashRegisterSessionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

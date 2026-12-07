@@ -6,7 +6,7 @@ using Xunit;
 namespace Pos.Architecture.Tests;
 
 /// <summary>
-/// F1.J.0.b.2: el contrato OpenAPI versionado debe declarar las respuestas de autorización
+/// F1.J.0.b.2/F1.J.0.b.3: el contrato OpenAPI versionado debe declarar las respuestas de autorización
 /// exactamente donde las exige la matriz del ADR 0039.
 /// </summary>
 /// <remarks>
@@ -14,28 +14,14 @@ namespace Pos.Architecture.Tests;
 /// <list type="bullet">
 /// <item><c>[HasPermission]</c> → <c>401</c> y <c>403</c>.</item>
 /// <item><c>[AuthenticatedOnly]</c> → <c>401</c>.</item>
-/// <item><c>[PublicUseCase]</c> → ninguna respuesta de autorización, salvo los flujos de
-/// autenticación cuyo fallo de credenciales/estado ya está probado por HTTP: login y refresh
-/// (<c>401</c> y <c>403</c>) y logout (<c>401</c>).</item>
+/// <item><c>[PublicUseCase]</c> → las respuestas de credenciales/estado declaradas por
+/// <c>ReturnsUnauthorized</c> y <c>ReturnsForbidden</c> en el propio caso de uso.</item>
 /// <item><c>[AllowAnonymous]</c> → ninguna respuesta de autorización.</item>
 /// </list>
 /// Los endpoints compartidos por dos casos de uso (activar/desactivar) unen sus protecciones.
 /// </remarks>
 public class OpenApiAuthorizationContractTests
 {
-    private static readonly HashSet<string> s_publicAuthenticationWithForbidden = new(StringComparer.Ordinal)
-    {
-        "LoginCommand",
-        "RefreshTokenCommand"
-    };
-
-    private static readonly HashSet<string> s_publicAuthenticationWithUnauthorized = new(StringComparer.Ordinal)
-    {
-        "LoginCommand",
-        "RefreshTokenCommand",
-        "LogoutCommand"
-    };
-
     [Fact]
     public void OpenApiSnapshot_DeclaresAuthorizationResponses_ExactlyAsMatrixRequires()
     {
@@ -109,9 +95,7 @@ public class OpenApiAuthorizationContractTests
         {
             "HasPermission" => (true, true),
             "AuthenticatedOnly" => (true, false),
-            "PublicUseCase" => (
-                s_publicAuthenticationWithUnauthorized.Contains(row.UseCase),
-                s_publicAuthenticationWithForbidden.Contains(row.UseCase)),
+            "PublicUseCase" => (row.ReturnsUnauthorized, row.ReturnsForbidden),
             "AllowAnonymous" => (false, false),
             _ => throw new InvalidOperationException(
                 $"Protección desconocida '{row.Protection}' para {row.HttpMethod} /{row.Route}.")

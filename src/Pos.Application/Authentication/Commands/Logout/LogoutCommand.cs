@@ -9,5 +9,5 @@ namespace Pos.Application.Authentication.Commands.Logout;
 /// Idempotente: si no hay cookie o el token ya está revocado, aún retorna 204.
 /// </summary>
 [AllowsNoTenant]
-[PublicUseCase]
+[PublicUseCase(ReturnsUnauthorized = true)]
 public sealed record LogoutCommand(string? RefreshToken) : ICommand<Result>;
