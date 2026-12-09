@@ -136,7 +136,7 @@ public class InventoryMovement : AggregateRoot<Guid>, ITenantOwnedEntity
         TimeProvider timeProvider)
     {
         return new InventoryMovement(
-            Guid.NewGuid(),
+            Guid.CreateVersion7(),
             productId,
             warehouseId,
             containerId,

@@ -104,7 +104,7 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
         UnitOfMeasure unitOfMeasure,
         TimeProvider timeProvider)
     {
-        return new Product(Guid.NewGuid(), tenantId, name, sku, price, categoryId, description, barcode, cost, unitOfMeasure, timeProvider);
+        return new Product(Guid.CreateVersion7(), tenantId, name, sku, price, categoryId, description, barcode, cost, unitOfMeasure, timeProvider);
     }
 
     public void UpdateDetails(string name, TimeProvider timeProvider)

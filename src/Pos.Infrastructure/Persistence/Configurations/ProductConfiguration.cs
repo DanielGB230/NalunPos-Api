@@ -72,6 +72,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.CategoryId)
             .IsRequired();
 
+        // NOTA: el índice único (TenantId, Sku) se crea en la migración
+        // AddProductTenantSkuUniqueIndex. EF Core 10 no permite declarar índices
+        // sobre propiedades de un tipo complejo (Sku.Value); esa capacidad llega
+        // en EF Core 11. El constraint lo garantiza SQL Server.
+
         builder.Property(p => p.IsActive)
             .IsRequired();
 

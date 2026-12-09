@@ -41,7 +41,7 @@ public class Category : AggregateRoot<Guid>, ITenantOwnedEntity
 
     public static Category Create(Guid tenantId, string name, string? description, TimeProvider timeProvider)
     {
-        return new Category(Guid.NewGuid(), tenantId, name, description, timeProvider);
+        return new Category(Guid.CreateVersion7(), tenantId, name, description, timeProvider);
     }
 
     public void Update(string name, TimeProvider timeProvider)

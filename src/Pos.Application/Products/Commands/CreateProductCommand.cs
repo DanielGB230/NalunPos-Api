@@ -20,8 +20,7 @@ public record CreateProductCommand(
     Guid CategoryId,
     string? Description = null,
     string? Barcode = null,
-    decimal? CostAmount = null,
-    int InitialStock = 0
+    decimal? CostAmount = null
 ) : ICommand<Result<ProductDto>>;
 
 public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand, Result<ProductDto>>

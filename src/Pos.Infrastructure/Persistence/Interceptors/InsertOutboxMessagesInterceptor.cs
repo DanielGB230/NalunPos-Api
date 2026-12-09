@@ -123,14 +123,14 @@ public class InsertOutboxMessagesInterceptor : SaveChangesInterceptor
             {
                 foreach (var domainEvent in aggregate.DomainEvents)
                 {
-                    var integrationEvent = MapDomainEventToIntegrationEvent(domainEvent);
+                    var effectiveTenantId = (domainEvent as ITenantTargetedDomainEvent)?.TenantId
+                        ?? currentTenantId
+                        ?? (aggregate as ITenantOwnedEntity)?.TenantId
+                        ?? (aggregate as IOptionalTenantOwnedEntity)?.TenantId;
+
+                    var integrationEvent = MapDomainEventToIntegrationEvent(domainEvent, effectiveTenantId);
                     if (integrationEvent != null)
                     {
-                        var effectiveTenantId = (domainEvent as ITenantTargetedDomainEvent)?.TenantId
-                            ?? currentTenantId
-                            ?? (aggregate as ITenantOwnedEntity)?.TenantId
-                            ?? (aggregate as IOptionalTenantOwnedEntity)?.TenantId;
-
                         string jsonContent = JsonSerializer.Serialize(integrationEvent, integrationEvent.GetType());
                         var message = OutboxMessage.Create(
                             integrationEvent.Id,
@@ -153,7 +153,7 @@ public class InsertOutboxMessagesInterceptor : SaveChangesInterceptor
     }
 
     [SuppressMessage("Quality", "CA1859:Use concrete types when possible for improved performance", Justification = "Se requiere el tipo de interfaz de abstracción IIntegrationEvent para el mapeo polimórfico de eventos de integración.")]
-    private static IIntegrationEvent? MapDomainEventToIntegrationEvent(IDomainEvent domainEvent)
+    private static IIntegrationEvent? MapDomainEventToIntegrationEvent(IDomainEvent domainEvent, Guid? effectiveTenantId)
     {
         return domainEvent switch
         {
@@ -194,6 +194,17 @@ public class InsertOutboxMessagesInterceptor : SaveChangesInterceptor
                 productStatusEvent.TenantId,
                 productStatusEvent.IsActive,
                 productStatusEvent.OccurredOnUtc
+            ),
+            InventoryMovementRecordedDomainEvent inventoryMovementEvent => new InventoryMovementRecordedIntegrationEventV1(
+                Guid.NewGuid(),
+                inventoryMovementEvent.MovementId,
+                inventoryMovementEvent.ProductId,
+                inventoryMovementEvent.WarehouseId,
+                inventoryMovementEvent.Quantity,
+                inventoryMovementEvent.MovementType.ToString(),
+                inventoryMovementEvent.ReferenceId,
+                effectiveTenantId ?? PlatformScope.TenantId,
+                new DateTimeOffset(inventoryMovementEvent.OccurredOnUtc, TimeSpan.Zero)
             ),
             PurchaseOrderSentDomainEvent poSentEvent => new PurchaseOrderSentIntegrationEventV1(
                 Guid.NewGuid(),

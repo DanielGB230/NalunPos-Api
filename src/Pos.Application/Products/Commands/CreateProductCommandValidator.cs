@@ -38,8 +38,5 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
         RuleFor(x => x.Barcode)
             .MaximumLength(50).WithMessage("El código de barras no puede exceder 50 caracteres.");
-
-        RuleFor(x => x.InitialStock)
-            .GreaterThanOrEqualTo(0).WithMessage("El stock inicial no puede ser negativo.");
     }
 }

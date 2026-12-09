@@ -1,4 +1,6 @@
+using System.Net.Mime;
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Pos.Api.Contracts.Requests;
@@ -15,6 +17,8 @@ namespace Pos.Api.Controllers.Tenant;
 [ApiController]
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/inventory")]
+[Authorize]
+[Produces(MediaTypeNames.Application.Json)]
 [EnableRateLimiting("GlobalApiPolicy")]
 public class InventoryController : ControllerBase
 {
@@ -28,8 +32,11 @@ public class InventoryController : ControllerBase
     [UseCase<RecordInventoryMovementCommand>]
     [HttpPost("movements")]
     [ProducesResponseType(typeof(InventoryMovementDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RecordMovement(
         [FromBody] RecordInventoryMovementRequest request,
         CancellationToken cancellationToken)
@@ -49,6 +56,8 @@ public class InventoryController : ControllerBase
     [UseCase<GetProductStockQuery>]
     [HttpGet("products/{productId:guid}/stock")]
     [ProducesResponseType(typeof(ProductStockDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetProductStock(
         Guid productId,
@@ -62,6 +71,8 @@ public class InventoryController : ControllerBase
     [UseCase<GetInventoryHistoryQuery>]
     [HttpGet("products/{productId:guid}/movements")]
     [ProducesResponseType(typeof(PagedResult<InventoryMovementDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInventoryHistory(
         Guid productId,

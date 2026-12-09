@@ -15,8 +15,7 @@ public record CreateProductRequest(
     Guid CategoryId,
     string? Description = null,
     string? Barcode = null,
-    decimal? CostAmount = null,
-    int InitialStock = 0
+    decimal? CostAmount = null
 );
 
 public record UpdateProductRequest(

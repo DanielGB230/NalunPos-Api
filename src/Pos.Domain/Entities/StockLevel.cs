@@ -89,7 +89,7 @@ public class StockLevel : Entity<Guid>, ITenantOwnedEntity
         Guid? containerId = null,
         decimal minStockThreshold = 0m)
     {
-        return new StockLevel(Guid.NewGuid(), tenantId, productId, warehouseId, containerId, minStockThreshold);
+        return new StockLevel(Guid.CreateVersion7(), tenantId, productId, warehouseId, containerId, minStockThreshold);
     }
 
     /// <summary>

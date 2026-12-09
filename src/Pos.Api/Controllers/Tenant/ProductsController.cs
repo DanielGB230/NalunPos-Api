@@ -1,3 +1,4 @@
+using System.Net.Mime;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +18,7 @@ namespace Pos.Api.Controllers.Tenant;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}/products")]
 [Authorize]
+[Produces(MediaTypeNames.Application.Json)]
 [EnableRateLimiting("GlobalApiPolicy")]
 public class ProductsController : ControllerBase
 {
@@ -30,6 +32,8 @@ public class ProductsController : ControllerBase
     [UseCase<GetProductsQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<ProductDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<ProductDto>>> GetProducts(
         [FromQuery] GetProductsRequest request,
         CancellationToken cancellationToken = default)
@@ -48,6 +52,8 @@ public class ProductsController : ControllerBase
     [UseCase<GetProductByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetProductById(Guid id, CancellationToken cancellationToken)
     {
@@ -59,6 +65,8 @@ public class ProductsController : ControllerBase
     [UseCase<CreateProductCommand>]
     [HttpPost]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateProduct(
@@ -73,8 +81,7 @@ public class ProductsController : ControllerBase
             request.CategoryId,
             request.Description,
             request.Barcode,
-            request.CostAmount,
-            request.InitialStock);
+            request.CostAmount);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetProductById), p => p.Id);
@@ -83,6 +90,8 @@ public class ProductsController : ControllerBase
     [UseCase<UpdateProductCommand>]
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateProduct(
@@ -104,6 +113,8 @@ public class ProductsController : ControllerBase
     [UseCase<UpdateProductPriceCommand>]
     [HttpPatch("{id:guid}/price")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateProductPrice(
@@ -124,6 +135,8 @@ public class ProductsController : ControllerBase
     [UseCase<DeactivateProductCommand>]
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(bool), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ChangeProductStatus(
