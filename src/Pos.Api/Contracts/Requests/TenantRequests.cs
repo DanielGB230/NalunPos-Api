@@ -12,3 +12,9 @@ public record CreateTenantRequest(
     string AdminEmail,
     string AdminPassword
 );
+
+/// <summary>
+/// Request de actualización de un Tenant. Solo admite el nombre comercial;
+/// el documento fiscal no es modificable.
+/// </summary>
+public record UpdateTenantRequest(string Name);

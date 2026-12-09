@@ -10,7 +10,9 @@ using Pos.Application.Common.Models;
 using Pos.Application.Platform.Tenants.Commands.ActivateTenant;
 using Pos.Application.Platform.Tenants.Commands.CreateTenant;
 using Pos.Application.Platform.Tenants.Commands.SuspendTenant;
+using Pos.Application.Platform.Tenants.Commands.UpdateTenant;
 using Pos.Application.Platform.Tenants.DTOs;
+using Pos.Application.Platform.Tenants.Queries.GetTenantById;
 using Pos.Application.Platform.Tenants.Queries.GetTenants;
 using Pos.Domain.Common;
 
@@ -77,6 +79,44 @@ public class TenantsController : ControllerBase
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, id => id);
+    }
+
+    /// <summary>
+    /// Obtiene el detalle de un Tenant por su identificador.
+    /// </summary>
+    /// <param name="id">Identificador del Tenant</param>
+    /// <param name="cancellationToken">Token de cancelación</param>
+    [UseCase<GetTenantByIdQuery>]
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(TenantDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTenantById(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.SendAsync(new GetTenantByIdQuery(id), cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    /// <summary>
+    /// Actualiza el nombre comercial de un Tenant existente.
+    /// El documento fiscal no es modificable.
+    /// </summary>
+    /// <param name="id">Identificador del Tenant</param>
+    /// <param name="request">Request con el nuevo nombre comercial</param>
+    /// <param name="cancellationToken">Token de cancelación</param>
+    [UseCase<UpdateTenantCommand>]
+    [HttpPatch("{id:guid}")]
+    [ProducesResponseType(typeof(TenantDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTenant(
+        Guid id,
+        [FromBody] UpdateTenantRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.SendAsync(new UpdateTenantCommand(id, request.Name), cancellationToken);
+        return this.ToActionResult(result);
     }
 
     /// <summary>
