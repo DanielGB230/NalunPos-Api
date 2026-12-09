@@ -81,7 +81,7 @@ Pos.slnx
 │   ├── developer-commands.md   # Comandos CLI oficiales (.NET 10, EF Core, User Secrets, OpenAPI, SQL Tests)
 │   └── architecture/
 │       ├── architecture.md     # Visión general de arquitectura
-│       └── adr/                # 28 ADRs (0001–0025 e inventory-001–003)
+│       └── adr/                # 43 ADRs (0001–0040 e inventory-001–003)
 ├── Directory.Build.props       # Config global: TreatWarningsAsErrors, Nullable, LangVersion
 ├── Directory.Packages.props    # Central Package Management (todas las versiones aquí)
 ├── global.json                 # SDK .NET 10 fijado (evita drift entre máquinas/CI)
@@ -148,6 +148,8 @@ Ver referencia completa en [`docs/developer-commands.md`](docs/developer-command
 
 ## 🗺️ Hoja de Ruta Arquitectónica
 
+> **Nota de vigencia (2026-12-09):** esta hoja de ruta se conserva como registro histórico de la construcción de la base. El modo de entrega vigente es por vertical slices desde el [ADR 0040](docs/architecture/adr/0040-entrega-por-vertical-slices.md); no se planifica por fases ni micro-bloques.
+
 | Fase | Estado | Descripción |
 |---|---|---|
 | **Fase 1** | ✅ Completa | Arquitectura base: Clean Architecture, CQRS propio (`IDispatcher`), EDA/Outbox, AI ACL, guardas arquitectónicas |
@@ -157,6 +159,8 @@ Ver referencia completa en [`docs/developer-commands.md`](docs/developer-command
 ---
 
 ## 📖 Decisiones de Arquitectura (ADRs)
+
+> La tabla siguiente conserva el registro histórico hasta el ADR 0025. El índice vigente completo (hasta el ADR 0040) está en [`docs/architecture/architecture.md`](docs/architecture/architecture.md#6-registro-de-decisiones-de-arquitectura-adrs). El modo de entrega vigente se documenta en el [ADR 0040](docs/architecture/adr/0040-entrega-por-vertical-slices.md) y en la [Guía de Entrega por Vertical Slices](https://github.com/DanielGB230/NalunPos-Front/blob/main/docs/guides/vertical-slice.md).
 
 | # | Decisión |
 |---|---|
@@ -188,6 +192,7 @@ Ver referencia completa en [`docs/developer-commands.md`](docs/developer-command
 | [ADR-Inventory-001](docs/architecture/adr/inventory-001-ledger-plus-materialized-quantity.md) | Ledger append-only + cantidad materializada en `StockLevel` |
 | [ADR-Inventory-002](docs/architecture/adr/inventory-002-container-model-without-ui-trigger.md) | Contenedores (ubicaciones internas) — modelo de datos |
 | [ADR-Inventory-003](docs/architecture/adr/inventory-003-optimistic-concurrency-stock.md) | Concurrencia optimista en `StockLevel` (`RowVersion`) |
+| [ADR 0040](docs/architecture/adr/0040-entrega-por-vertical-slices.md) | Entrega por vertical slices: cambia el ritmo, no la arquitectura (guía canónica en `NalunPos-Front`) |
 
 ---
 

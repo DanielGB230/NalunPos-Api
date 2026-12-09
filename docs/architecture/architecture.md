@@ -146,6 +146,8 @@ Pruebas de arquitectura automatizadas (ArchUnitNET) que ejecutan en cada `dotnet
 
 Todas las decisiones estructurales están documentadas en `docs/architecture/adr/`:
 
+> **Nota de vigencia (2026-12-09):** las agrupaciones «Fase 1» a «Fase 5» de este índice se conservan como catalogación histórica. El modo de entrega vigente es por vertical slices desde el [ADR 0040](adr/0040-entrega-por-vertical-slices.md); la guía operativa canónica vive en [`NalunPos-Front/docs/guides/vertical-slice.md`](https://github.com/DanielGB230/NalunPos-Front/blob/main/docs/guides/vertical-slice.md).
+
 ### Fase 1 — Arquitectura Base
 
 1. [ADR 0001: Clean Architecture y Reglas de Dependencia Verificables](adr/0001-clean-architecture.md)
@@ -199,3 +201,7 @@ Todas las decisiones estructurales están documentadas en `docs/architecture/adr
 37. [ADR 0037: Proxy inverso, IP real y transporte HTTPS](adr/0037-proxy-inverso-ip-real-y-transporte-https.md)
 38. [ADR 0038: Recuperación de contraseña, canal de correo y MFA](adr/0038-recuperacion-contrasena-correo-y-mfa.md)
 39. [ADR 0039: Auditoría de autorización de roles y permisos (matriz reproducible y cierre de escalada)](adr/0039-auditoria-autorizacion-roles-permisos.md)
+
+### Entrega — Vertical Slices (2026-12-09)
+
+40. [ADR 0040: Entrega por Vertical Slices](adr/0040-entrega-por-vertical-slices.md) *(cambia el ritmo de entrega, no la arquitectura; guía canónica en `NalunPos-Front/docs/guides/vertical-slice.md`)*
