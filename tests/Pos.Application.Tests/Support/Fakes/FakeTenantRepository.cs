@@ -1,9 +1,9 @@
 namespace Pos.Application.Tests.Support.Fakes;
 
-using Pos.Application.Common.Interfaces;
-using Pos.Application.Platform.Tenants.DTOs;
 using Pos.Domain.Entities;
+using Pos.Domain.Enums;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 
 public sealed class FakeTenantRepository : ITenantRepository
 {
@@ -32,36 +32,70 @@ public sealed class FakeTenantRepository : ITenantRepository
     }
 
     public Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
-        int pageNumber,
-        int pageSize,
-        string? searchTerm,
-        DateTime? createdFrom,
-        DateTime? createdTo,
+        TenantListFilter filter,
         CancellationToken cancellationToken = default)
     {
-        var query = Tenants.AsEnumerable();
-        if (!string.IsNullOrWhiteSpace(searchTerm))
+        ArgumentNullException.ThrowIfNull(filter);
+
+        IEnumerable<Tenant> query = Tenants;
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
-            query = query.Where(t => t.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
-                                     t.TaxId.Value.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(t =>
+                t.Name.Contains(filter.SearchTerm, StringComparison.OrdinalIgnoreCase) ||
+                t.TaxId.Value.Contains(filter.SearchTerm, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (filter.Status.HasValue)
+        {
+            query = query.Where(t => t.Status == filter.Status.Value);
         }
 
         // Misma semántica que el repositorio real: [createdFrom, createdTo).
-        if (createdFrom.HasValue)
+        if (filter.CreatedFrom.HasValue)
         {
-            query = query.Where(t => t.CreatedAtUtc >= createdFrom.Value);
+            query = query.Where(t => t.CreatedAtUtc >= filter.CreatedFrom.Value);
         }
 
-        if (createdTo.HasValue)
+        if (filter.CreatedTo.HasValue)
         {
-            query = query.Where(t => t.CreatedAtUtc < createdTo.Value);
+            query = query.Where(t => t.CreatedAtUtc < filter.CreatedTo.Value);
         }
 
-        var list = query
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+        IOrderedEnumerable<Tenant> ordered = filter.Sort switch
+        {
+            TenantListSort.CreatedAsc => query
+                .OrderBy(t => t.CreatedAtUtc)
+                .ThenBy(t => t.Id),
+            TenantListSort.NameAsc => query
+                .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(t => t.Id),
+            _ => query
+                .OrderByDescending(t => t.CreatedAtUtc)
+                .ThenBy(t => t.Id)
+        };
+
+        var list = ordered
+            .Skip((filter.PageNumber - 1) * filter.PageSize)
+            .Take(filter.PageSize)
             .ToList();
 
         return Task.FromResult<(IReadOnlyList<Tenant>, int)>((list, query.Count()));
+    }
+
+    public Task<TenantSummary> GetSummaryAsync(
+        DateTime monthStartUtc,
+        DateTime nextMonthStartUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var summary = new TenantSummary(
+            Tenants.Count,
+            Tenants.Count(t => t.Status == TenantStatus.Active),
+            Tenants.Count(t => t.Status == TenantStatus.PendingProvisioning),
+            Tenants.Count(t => t.Status == TenantStatus.Suspended),
+            Tenants.Count(t =>
+                t.CreatedAtUtc >= monthStartUtc && t.CreatedAtUtc < nextMonthStartUtc));
+
+        return Task.FromResult(summary);
     }
 }

@@ -20,16 +20,22 @@ internal sealed class TenantListQueryParametersOperationTransformer : IOpenApiOp
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["SearchTerm"] =
-                "Término de búsqueda por nombre o documento fiscal (máximo 100 caracteres).",
+                "Término de búsqueda por nombre o documento fiscal (máximo 100 caracteres). " +
+                "Los caracteres % y _ se buscan literalmente.",
             ["Status"] =
-                "Estado del tenant (informativo; el listado no lo aplica todavía).",
+                "Estado exacto del tenant: PendingProvisioning, Active o Suspended. " +
+                "Un valor no reconocido devuelve 400 con code Tenant.StatusInvalid.",
+            ["Sort"] =
+                "Orden del listado: CreatedDesc (por defecto), CreatedAsc o NameAsc. " +
+                "Todos desempatan por Id. Un valor no reconocido devuelve 400 con code Tenant.SortInvalid.",
             ["CreatedFrom"] =
                 "Límite inferior inclusivo del rango de creación: CreatedAtUtc >= createdFrom. " +
                 "Instante UTC con offset explícito (por ejemplo, 2026-01-01T00:00:00Z).",
             ["CreatedTo"] =
                 "Límite superior EXCLUSIVO del rango de creación: CreatedAtUtc < createdTo. " +
                 "Instante UTC con offset explícito (por ejemplo, 2026-02-01T00:00:00Z). " +
-                "Para un día local completo, envía el inicio del día siguiente.",
+                "Para un día local completo, envía el inicio del día siguiente. " +
+                "Si createdFrom > createdTo devuelve 400 con code Tenant.InvalidDateRange.",
             ["PageNumber"] =
                 "Página solicitada (>= 1). Fuera de rango devuelve 400 con code Tenant.PageNumberOutOfRange.",
             ["PageSize"] =

@@ -14,6 +14,7 @@ using Pos.Application.Platform.Tenants.Commands.UpdateTenant;
 using Pos.Application.Platform.Tenants.DTOs;
 using Pos.Application.Platform.Tenants.Queries.GetTenantById;
 using Pos.Application.Platform.Tenants.Queries.GetTenants;
+using Pos.Application.Platform.Tenants.Queries.GetTenantsSummary;
 using Pos.Domain.Common;
 
 namespace Pos.Api.Controllers.Platform;
@@ -43,9 +44,10 @@ public class TenantsController : ControllerBase
     /// <remarks>
     /// Paginación validada explícitamente: pageNumber &gt;= 1 y pageSize entre 1 y 100; fuera de rango
     /// devuelve 400 con code estable. El rango de fechas es [createdFrom, createdTo): createdFrom es
-    /// inclusivo y createdTo es EXCLUSIVO, ambos en UTC.
+    /// inclusivo y createdTo es EXCLUSIVO, ambos en UTC. El filtro de estado se aplica en el servidor
+    /// y el orden siempre desempata por Id para que la paginación sea estable.
     /// </remarks>
-    /// <param name="request">Filtros de paginación, búsqueda y rango de creación</param>
+    /// <param name="request">Filtros de paginación, búsqueda, estado, rango de creación y orden</param>
     /// <param name="cancellationToken">Token de cancelación</param>
     [UseCase<GetTenantsQuery>]
     [HttpGet]
@@ -56,13 +58,34 @@ public class TenantsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetTenantsQuery(
-            request.PageNumber,
-            request.PageSize,
-            request.SearchTerm,
-            request.CreatedFrom,
-            request.CreatedTo);
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            SearchTerm: request.SearchTerm,
+            CreatedFrom: request.CreatedFrom,
+            CreatedTo: request.CreatedTo,
+            Status: request.Status,
+            Sort: request.Sort);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Obtiene los contadores agregados de Tenants de la plataforma.
+    /// </summary>
+    /// <remarks>
+    /// Una sola consulta agrupada: total, activos, en aprovisionamiento, suspendidos y creados
+    /// en el mes UTC en curso. Mismo permiso de lectura que el listado. Sin caché.
+    /// </remarks>
+    /// <param name="cancellationToken">Token de cancelación</param>
+    [UseCase<GetTenantsSummaryQuery>]
+    [HttpGet("summary")]
+    [ProducesResponseType(typeof(TenantSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<TenantSummaryDto>> GetTenantsSummary(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _dispatcher.SendAsync(new GetTenantsSummaryQuery(), cancellationToken);
         return Ok(result);
     }
 

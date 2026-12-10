@@ -3,7 +3,9 @@ using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Platform.Tenants.DTOs;
+using Pos.Domain.Enums;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 
 namespace Pos.Application.Platform.Tenants.Queries.GetTenants;
 
@@ -16,7 +18,9 @@ public record GetTenantsQuery(
     int PageSize = 10,
     string? SearchTerm = null,
     DateTime? CreatedFrom = null,
-    DateTime? CreatedTo = null
+    DateTime? CreatedTo = null,
+    TenantStatus? Status = null,
+    TenantListSort Sort = TenantListSort.CreatedDesc
 ) : IQuery<PagedResult<TenantDto>>;
 
 /// <summary>
@@ -33,13 +37,16 @@ public class GetTenantsQueryHandler : IQueryHandler<GetTenantsQuery, PagedResult
 
     public async Task<PagedResult<TenantDto>> HandleAsync(GetTenantsQuery request, CancellationToken cancellationToken)
     {
-        var (items, totalCount) = await _tenantRepository.GetPagedAsync(
+        var filter = new TenantListFilter(
             request.PageNumber,
             request.PageSize,
             request.SearchTerm,
+            request.Status,
             request.CreatedFrom,
             request.CreatedTo,
-            cancellationToken);
+            request.Sort);
+
+        var (items, totalCount) = await _tenantRepository.GetPagedAsync(filter, cancellationToken);
 
         var dtos = items.Select(t => new TenantDto(
             t.Id,

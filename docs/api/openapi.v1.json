@@ -3282,12 +3282,71 @@
         ],
         "type": "object"
       },
+      "TenantListSort": {
+        "enum": [
+          "CreatedDesc",
+          "CreatedAsc",
+          "NameAsc"
+        ]
+      },
       "TenantStatus": {
         "enum": [
           "PendingProvisioning",
           "Active",
           "Suspended"
         ]
+      },
+      "TenantSummaryDto": {
+        "properties": {
+          "active": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "createdThisMonth": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "pendingProvisioning": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "suspended": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "total",
+          "active",
+          "pendingProvisioning",
+          "suspended",
+          "createdThisMonth"
+        ],
+        "type": "object"
       },
       "UpdateBranchRequest": {
         "properties": {
@@ -7980,7 +8039,7 @@
       "get": {
         "parameters": [
           {
-            "description": "Término de búsqueda por nombre o documento fiscal (máximo 100 caracteres).",
+            "description": "Término de búsqueda por nombre o documento fiscal (máximo 100 caracteres). Los caracteres % y _ se buscan literalmente.",
             "in": "query",
             "name": "SearchTerm",
             "schema": {
@@ -7988,11 +8047,19 @@
             }
           },
           {
-            "description": "Estado del tenant (informativo; el listado no lo aplica todavía).",
+            "description": "Estado exacto del tenant: PendingProvisioning, Active o Suspended. Un valor no reconocido devuelve 400 con code Tenant.StatusInvalid.",
             "in": "query",
             "name": "Status",
             "schema": {
-              "type": "string"
+              "$ref": "#/components/schemas/TenantStatus"
+            }
+          },
+          {
+            "description": "Orden del listado: CreatedDesc (por defecto), CreatedAsc o NameAsc. Todos desempatan por Id. Un valor no reconocido devuelve 400 con code Tenant.SortInvalid.",
+            "in": "query",
+            "name": "Sort",
+            "schema": {
+              "$ref": "#/components/schemas/TenantListSort"
             }
           },
           {
@@ -8005,7 +8072,7 @@
             }
           },
           {
-            "description": "Límite superior EXCLUSIVO del rango de creación: CreatedAtUtc < createdTo. Instante UTC con offset explícito (por ejemplo, 2026-02-01T00:00:00Z). Para un día local completo, envía el inicio del día siguiente.",
+            "description": "Límite superior EXCLUSIVO del rango de creación: CreatedAtUtc < createdTo. Instante UTC con offset explícito (por ejemplo, 2026-02-01T00:00:00Z). Para un día local completo, envía el inicio del día siguiente. Si createdFrom > createdTo devuelve 400 con code Tenant.InvalidDateRange.",
             "in": "query",
             "name": "CreatedTo",
             "schema": {
@@ -8250,6 +8317,75 @@
               }
             },
             "description": "Conflict"
+          }
+        },
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/platform/tenants/summary": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSummaryDto"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSummaryDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
           }
         },
         "tags": [

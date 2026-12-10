@@ -1,3 +1,5 @@
+using Pos.Domain.Enums;
+
 namespace Pos.Api.Contracts.Requests;
 
 public record GetTenantsRequest : PaginationRequest
@@ -5,8 +7,11 @@ public record GetTenantsRequest : PaginationRequest
     /// <summary>Término de búsqueda por nombre o documento fiscal (máximo 100 caracteres).</summary>
     public string? SearchTerm { get; init; }
 
-    /// <summary>Filtro de estado del tenant (informativo; el listado no lo aplica todavía).</summary>
-    public string? Status { get; init; }
+    /// <summary>Estado exacto del tenant. Un valor no reconocido devuelve 400 con code Tenant.StatusInvalid.</summary>
+    public TenantStatus? Status { get; init; }
+
+    /// <summary>Orden del listado. Un valor no reconocido devuelve 400 con code Tenant.SortInvalid.</summary>
+    public TenantListSort Sort { get; init; } = TenantListSort.CreatedDesc;
 
     /// <summary>
     /// Límite inferior inclusivo del rango de creación: <c>CreatedAtUtc &gt;= createdFrom</c>.

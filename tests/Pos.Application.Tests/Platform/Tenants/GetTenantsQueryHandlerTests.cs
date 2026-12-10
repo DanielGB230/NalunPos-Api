@@ -33,8 +33,12 @@ public class GetTenantsQueryHandlerTests
         Assert.NotNull(result);
         Assert.Equal(2, result.TotalCount);
         Assert.Equal(2, result.Items.Count);
-        Assert.Equal("Tenant Alpha S.A.", result.Items[0].Name);
-        Assert.Equal("20100000001", result.Items[0].DocumentNumber);
+        // El orden por defecto (CreatedDesc) desempata por Id, que es aleatorio en el fake:
+        // la prueba verifica contenido, no una posición que dependa del Guid generado.
+        Assert.Contains(result.Items, item =>
+            item.Name == "Tenant Alpha S.A." && item.DocumentNumber == "20100000001");
+        Assert.Contains(result.Items, item =>
+            item.Name == "Tenant Beta EIRL" && item.DocumentNumber == "20100000002");
     }
 
 }

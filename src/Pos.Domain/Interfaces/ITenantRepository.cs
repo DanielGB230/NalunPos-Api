@@ -1,4 +1,5 @@
 using Pos.Domain.Entities;
+using Pos.Domain.Models;
 
 namespace Pos.Domain.Interfaces;
 
@@ -12,10 +13,17 @@ public interface ITenantRepository
     Task AddAsync(Tenant tenant, CancellationToken cancellationToken = default);
     void Update(Tenant tenant);
     Task<(IReadOnlyList<Tenant> Items, int TotalCount)> GetPagedAsync(
-        int pageNumber,
-        int pageSize,
-        string? searchTerm,
-        DateTime? createdFrom,
-        DateTime? createdTo,
+        TenantListFilter filter,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Obtiene los contadores agregados de Tenants en una sola consulta.
+    /// </summary>
+    /// <param name="monthStartUtc">Inicio del mes UTC en curso (inclusivo).</param>
+    /// <param name="nextMonthStartUtc">Inicio del mes UTC siguiente (EXCLUSIVO).</param>
+    /// <param name="cancellationToken">Token de cancelación.</param>
+    Task<TenantSummary> GetSummaryAsync(
+        DateTime monthStartUtc,
+        DateTime nextMonthStartUtc,
         CancellationToken cancellationToken = default);
 }

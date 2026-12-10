@@ -150,6 +150,14 @@ builder.Services.AddControllers(options =>
                 problemDetails.Extensions["errors"] = validationProblemDetails.Errors;
             }
 
+            string? tenantFilterCode = TenantListModelStateCodes.Resolve(
+                context.ActionDescriptor,
+                context.ModelState);
+            if (tenantFilterCode is not null)
+            {
+                problemDetails.Extensions["code"] = tenantFilterCode;
+            }
+
             return new ProblemDetailsActionResult(problemDetails);
         };
     })
