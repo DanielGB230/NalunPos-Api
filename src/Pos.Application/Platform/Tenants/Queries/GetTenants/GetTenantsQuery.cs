@@ -14,7 +14,9 @@ namespace Pos.Application.Platform.Tenants.Queries.GetTenants;
 public record GetTenantsQuery(
     int PageNumber = 1,
     int PageSize = 10,
-    string? SearchTerm = null
+    string? SearchTerm = null,
+    DateTime? CreatedFrom = null,
+    DateTime? CreatedTo = null
 ) : IQuery<PagedResult<TenantDto>>;
 
 /// <summary>
@@ -35,6 +37,8 @@ public class GetTenantsQueryHandler : IQueryHandler<GetTenantsQuery, PagedResult
             request.PageNumber,
             request.PageSize,
             request.SearchTerm,
+            request.CreatedFrom,
+            request.CreatedTo,
             cancellationToken);
 
         var dtos = items.Select(t => new TenantDto(

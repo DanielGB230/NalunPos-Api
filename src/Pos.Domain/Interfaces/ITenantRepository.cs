@@ -15,5 +15,7 @@ public interface ITenantRepository
         int pageNumber,
         int pageSize,
         string? searchTerm,
+        DateTime? createdFrom,
+        DateTime? createdTo,
         CancellationToken cancellationToken = default);
 }

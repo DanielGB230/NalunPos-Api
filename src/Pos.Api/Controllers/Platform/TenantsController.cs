@@ -40,9 +40,17 @@ public class TenantsController : ControllerBase
     /// <summary>
     /// Obtiene la lista paginada de Tenants registradas en la plataforma.
     /// </summary>
+    /// <remarks>
+    /// Paginación validada explícitamente: pageNumber &gt;= 1 y pageSize entre 1 y 100; fuera de rango
+    /// devuelve 400 con code estable. El rango de fechas es [createdFrom, createdTo): createdFrom es
+    /// inclusivo y createdTo es EXCLUSIVO, ambos en UTC.
+    /// </remarks>
+    /// <param name="request">Filtros de paginación, búsqueda y rango de creación</param>
+    /// <param name="cancellationToken">Token de cancelación</param>
     [UseCase<GetTenantsQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<TenantDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<TenantDto>>> GetTenants(
         [FromQuery] GetTenantsRequest request,
         CancellationToken cancellationToken = default)
@@ -50,7 +58,9 @@ public class TenantsController : ControllerBase
         var query = new GetTenantsQuery(
             request.PageNumber,
             request.PageSize,
-            request.SearchTerm);
+            request.SearchTerm,
+            request.CreatedFrom,
+            request.CreatedTo);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);

@@ -190,6 +190,97 @@ public class TenantManagementSliceIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task TenantListFiltering_RejectsPageSizeOutOfRange_AndHonorsExclusiveCreatedToBoundary()
+    {
+        using var factory = new MsSqlWebApplicationFactory(_fixture.ConnectionString);
+        string superAdminToken = await CreateSuperAdminTokenAsync(factory);
+        using var superAdminClient = CreateClient(factory, superAdminToken);
+
+        // 1. pageSize fuera de rango: 400 con code estable (sin acotamiento silencioso).
+        foreach (string invalidPageSize in new[] { "0", "101" })
+        {
+            var invalidResponse = await superAdminClient.GetAsync(
+                $"/api/v1/platform/tenants?pageNumber=1&pageSize={invalidPageSize}");
+            Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+            Assert.Equal(
+                "Tenant.PageSizeOutOfRange",
+                await ReadProblemCodeAsync(invalidResponse));
+        }
+
+        // 2. Semántica [createdFrom, createdTo): límite inferior inclusivo, superior EXCLUSIVO.
+        string suffix = Guid.NewGuid().ToString("N")[..8];
+        string prefix = $"Borde Fechas {suffix}";
+        DateTime from = new(2026, 5, 10, 8, 0, 0, DateTimeKind.Utc);
+        DateTime to = from.AddDays(1);
+
+        Guid beforeId = await CreateTenantAsync(superAdminClient, $"{prefix} Antes", suffix, "before");
+        Guid atFromId = await CreateTenantAsync(superAdminClient, $"{prefix} Desde", suffix, "from");
+        Guid insideId = await CreateTenantAsync(superAdminClient, $"{prefix} Dentro", suffix, "inside");
+        Guid atToId = await CreateTenantAsync(superAdminClient, $"{prefix} Hasta", suffix, "to");
+
+        await SetCreatedAtUtcAsync(factory, beforeId, from.AddSeconds(-1));
+        await SetCreatedAtUtcAsync(factory, atFromId, from);
+        await SetCreatedAtUtcAsync(factory, insideId, from.AddHours(1));
+        await SetCreatedAtUtcAsync(factory, atToId, to);
+
+        string listUrl =
+            "/api/v1/platform/tenants?pageNumber=1&pageSize=100" +
+            $"&searchTerm={Uri.EscapeDataString(prefix)}" +
+            $"&createdFrom={Uri.EscapeDataString(from.ToString("O"))}" +
+            $"&createdTo={Uri.EscapeDataString(to.ToString("O"))}";
+
+        var listResponse = await superAdminClient.GetAsync(listUrl);
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+
+        using var list = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync());
+        Assert.Equal(2, list.RootElement.GetProperty("totalCount").GetInt32());
+
+        var names = list.RootElement.GetProperty("items")
+            .EnumerateArray()
+            .Select(item => item.GetProperty("name").GetString())
+            .ToList();
+        Assert.Contains($"{prefix} Desde", names);   // createdFrom inclusivo
+        Assert.Contains($"{prefix} Dentro", names);
+        Assert.DoesNotContain($"{prefix} Antes", names);
+        Assert.DoesNotContain($"{prefix} Hasta", names); // createdTo EXCLUSIVO
+    }
+
+    private static async Task<Guid> CreateTenantAsync(
+        HttpClient superAdminClient,
+        string name,
+        string suffix,
+        string label)
+    {
+        var createResponse = await superAdminClient.PostAsJsonAsync(
+            "/api/v1/platform/tenants",
+            new CreateTenantRequest(
+                name,
+                $"20{Random.Shared.Next(100000000, 999999999)}",
+                $"borde_{label}_{suffix}@tenant.test",
+                "BoundaryPass2026!Secure"));
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+        Guid tenantId = await createResponse.Content.ReadFromJsonAsync<Guid>(s_jsonOptions);
+        Assert.NotEqual(Guid.Empty, tenantId);
+        return tenantId;
+    }
+
+    private static async Task SetCreatedAtUtcAsync(
+        MsSqlWebApplicationFactory factory,
+        Guid tenantId,
+        DateTime createdAtUtc)
+    {
+        using var scope = factory.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ITenantSetter>().SetSuperAdmin(true);
+        var db = scope.ServiceProvider.GetRequiredService<PosDbContext>();
+
+        int updated = await db.Tenants
+            .Where(t => t.Id == tenantId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.CreatedAtUtc, createdAtUtc));
+
+        Assert.Equal(1, updated);
+    }
+
     private static async Task SeedSuperAdminAsync(MsSqlWebApplicationFactory factory)
     {
         using var scope = factory.Services.CreateScope();

@@ -40,6 +40,8 @@ public class TenantRepository : ITenantRepository
         int pageNumber,
         int pageSize,
         string? searchTerm,
+        DateTime? createdFrom,
+        DateTime? createdTo,
         CancellationToken cancellationToken = default)
     {
         var query = _context.Tenants
@@ -51,6 +53,19 @@ public class TenantRepository : ITenantRepository
             query = query.Where(t =>
                 EF.Functions.Like(t.Name, pattern) ||
                 EF.Functions.Like(t.TaxId, pattern));
+        }
+
+        // createdFrom es inclusivo: CreatedAtUtc >= createdFrom.
+        if (createdFrom.HasValue)
+        {
+            query = query.Where(t => t.CreatedAtUtc >= createdFrom.Value);
+        }
+
+        // createdTo es EXCLUSIVO: CreatedAtUtc < createdTo. Con un rango [from, to) un tenant
+        // creado exactamente en el límite superior nunca aparece en el intervalo.
+        if (createdTo.HasValue)
+        {
+            query = query.Where(t => t.CreatedAtUtc < createdTo.Value);
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

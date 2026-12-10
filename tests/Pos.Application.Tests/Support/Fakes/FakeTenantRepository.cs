@@ -35,6 +35,8 @@ public sealed class FakeTenantRepository : ITenantRepository
         int pageNumber,
         int pageSize,
         string? searchTerm,
+        DateTime? createdFrom,
+        DateTime? createdTo,
         CancellationToken cancellationToken = default)
     {
         var query = Tenants.AsEnumerable();
@@ -42,6 +44,17 @@ public sealed class FakeTenantRepository : ITenantRepository
         {
             query = query.Where(t => t.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
                                      t.TaxId.Value.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Misma semántica que el repositorio real: [createdFrom, createdTo).
+        if (createdFrom.HasValue)
+        {
+            query = query.Where(t => t.CreatedAtUtc >= createdFrom.Value);
+        }
+
+        if (createdTo.HasValue)
+        {
+            query = query.Where(t => t.CreatedAtUtc < createdTo.Value);
         }
 
         var list = query
