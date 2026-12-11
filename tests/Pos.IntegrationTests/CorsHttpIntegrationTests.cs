@@ -65,6 +65,7 @@ public class CorsHttpIntegrationTests : IAsyncLifetime
                 if (useConfiguredCorsOrigin)
                 {
                     builder.UseSetting("CorsSettings:AllowedOrigins:0", AllowedOrigin);
+                    AuthAudienceTestConfiguration.Apply(builder);
                 }
 
                 // Mismo patrón que CustomWebApplicationFactory: la colección en memoria se
@@ -102,7 +103,10 @@ public class CorsHttpIntegrationTests : IAsyncLifetime
     public void App_FailsToStart_WhenCorsOriginIsInvalid(string invalidOrigin)
     {
         using var factory = CreateFactory("Testing", builder =>
-            builder.UseSetting("CorsSettings:AllowedOrigins:0", invalidOrigin));
+        {
+            builder.UseSetting("CorsSettings:AllowedOrigins:0", invalidOrigin);
+            AuthAudienceTestConfiguration.Apply(builder);
+        });
 
         Exception exception = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
 
@@ -117,6 +121,7 @@ public class CorsHttpIntegrationTests : IAsyncLifetime
         using var factory = CreateFactory("Testing", builder =>
         {
             builder.UseSetting("CorsSettings:AllowedOrigins:0", "");
+            AuthAudienceTestConfiguration.Apply(builder);
             builder.UseSetting("CorsSettings:AllowedOrigins:1", "");
         });
 

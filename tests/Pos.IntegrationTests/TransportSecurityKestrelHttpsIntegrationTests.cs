@@ -22,7 +22,7 @@ namespace Pos.IntegrationTests;
 /// A diferencia de <see cref="TransportSecurityIntegrationTests"/>, que usa el TestServer en
 /// memoria, esta prueba arranca Kestrel en proceso con un certificado efímero autofirmado.
 /// No usa <c>dotnet dev-certs</c>, no toca la red y no depende de un proxy: sobre una petición
-/// HTTPS real, la cookie <c>nalunpos_rt</c> se emite con <c>Secure</c>, y HSTS y la redirección
+/// HTTPS real, la cookie de la audiencia Platform se emite con <c>Secure</c>, y HSTS y la redirección
 /// HTTP→HTTPS operan en el pipeline.
 /// </remarks>
 [Collection("IntegrationTests")]
@@ -82,7 +82,10 @@ public class TransportSecurityKestrelHttpsIntegrationTests
             "la respuesta viaja por HTTPS real y el host público no está excluido de HSTS");
 
         string setCookie = RefreshTokenCookieAssertions
-            .AssertSetCookie(loginResponse, RefreshCookieExpectation.Issued)!;
+            .AssertSetCookie(
+                loginResponse,
+                RefreshCookieExpectation.Issued,
+                AuthAudienceTestConfiguration.PlatformCookieName)!;
         setCookie.Should().ContainEquivalentOf("secure");
         setCookie.Should().ContainEquivalentOf("httponly");
         setCookie.Should().ContainEquivalentOf("samesite=strict");

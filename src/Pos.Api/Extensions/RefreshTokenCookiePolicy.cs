@@ -4,7 +4,7 @@ using Pos.Domain.Common;
 namespace Pos.Api.Extensions;
 
 /// <summary>
-/// Regla única de limpieza de la cookie HttpOnly <c>nalunpos_rt</c> (ADR 0032).
+/// Regla única de limpieza de la cookie HttpOnly de refresh de la audiencia actual (ADR 0032/0041).
 ///
 /// La cookie solo se borra cuando la sesión murió de forma definitiva, es decir,
 /// cuando el refresh devuelve <c>Auth.RefreshTokenInvalid</c> (token inexistente,

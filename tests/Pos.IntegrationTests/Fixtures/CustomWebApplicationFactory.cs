@@ -61,6 +61,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
         builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
         builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+        AuthAudienceTestConfiguration.Apply(builder);
         builder.UseSetting(
             "RateLimiting:AuthPolicy:PermitLimit",
             AuthPolicyPermitLimit.ToString(CultureInfo.InvariantCulture));
@@ -100,6 +101,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
+            AuthAudienceTestConfiguration.AddDefaultOrigin(services);
+
             var outboxDescriptor = services.FirstOrDefault(d =>
                 d.ImplementationType == typeof(Pos.Api.BackgroundServices.OutboxProcessorBackgroundService));
             if (outboxDescriptor != null)

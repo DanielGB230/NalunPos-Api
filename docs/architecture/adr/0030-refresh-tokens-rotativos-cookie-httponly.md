@@ -3,6 +3,7 @@
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-19
 - **Actualización:** 2026-12-04 — F1.J.0: `POST /auth/refresh` pasa a una política de rate limiting propia (`RefreshPolicy`); valores y justificación en §3.1.
+- **Actualización:** 2026-12-11 — F1.J.1: la cookie y las operaciones de sesión se separan por audiencia (`Origin`); ver ADR 0041.
 - **Contexto:** Implementación de F1.G para completar el sistema de autenticación con refresh tokens rotativos, cookie HttpOnly `nalunpos_rt`, endpoints `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, y migración del modelo de datos.
 
 ## Decisión
@@ -16,20 +17,20 @@
 - **Vigencia configurable** (`RefreshTokenDays`, default 7) vía `RefreshTokenOptions` con `ValidateDataAnnotations().ValidateOnStart()`.
 - **Vigencia absoluta de la familia** (`FamilyExpiresAtUtc`): el primer token la fija como `CreatedAtUtc + FamilyAbsoluteDays` (default 30) y todos los rotados la heredan. La expiración deslizante de cada token nunca la supera (ADR 0033).
 
-### 2. Cookie HttpOnly `nalunpos_rt`
-- **Nombre**: `nalunpos_rt` (configurable).
+### 2. Cookie HttpOnly por audiencia
+- **Nombre**: `nalunpos_rt` para la Web del tenant y `nalunpos_admin_rt` para el Admin de plataforma (configurables mediante `Auth:Audiences`; ADR 0041).
 - **Atributos**: `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`.
 - **Secure**: `true` fuera de Development; `SameAsRequest` en Development.
 - **Max-Age**: calculado desde el vencimiento **efectivo** del token emitido (`ExpiresAtUtc − ahora`), que puede estar recortado por la vigencia absoluta de la familia; mínimo 1 segundo y nunca negativo (ADR 0033).
-- **Limpieza en error**: solo se borra con `Auth.RefreshTokenInvalid`. Los errores recuperables (403 por estado de tenant, 401 `Auth.UserInvalid`, 409 `Auth.RefreshConcurrent` y fallos de login) conservan la cookie (ADR 0032).
-- **Logout**: borra la cookie de forma idempotente (204 aunque no exista).
+- **Limpieza en error**: solo se borra la cookie de la audiencia actual con `Auth.RefreshTokenInvalid`. Los errores recuperables (403 por audiencia o estado de tenant, 401 `Auth.UserInvalid`, 409 `Auth.RefreshConcurrent` y fallos de login) conservan la cookie (ADR 0032/0041).
+- **Logout**: borra únicamente la cookie de la audiencia resuelta, de forma idempotente (204 aunque no exista).
 
 ### 3. Endpoints
 | Endpoint | Auth | Descripción |
 |---|---|---|
-| `POST /api/v1/auth/login` | `AllowAnonymous` + RateLimit `AuthPolicy` | Credenciales → 200 `LoginResponse` + cookie `nalunpos_rt` |
-| `POST /api/v1/auth/refresh` | `AllowAnonymous` + RateLimit `RefreshPolicy` | Lee cookie → **valida usuario/rol/tenant fail-closed** → rota token → 200 `LoginResponse` + nueva cookie; 403/401 + limpieza cookie si usuario inactivo, tenant suspendido/inexistente; 401 + revocación familia si reuso; 401 si token inválido/expirado |
-| `POST /api/v1/auth/logout` | `AllowAnonymous` + RateLimit `AuthPolicy` | Revoca token de cookie (si existe) → borra cookie → 204 idempotente |
+| `POST /api/v1/auth/login` | `AllowAnonymous` + RateLimit `AuthPolicy` | `Origin` → audiencia; credenciales → 200 `LoginResponse` + cookie de esa audiencia; 400 `Auth.AudienceUnresolved`; 403 `Auth.AudienceMismatch` |
+| `POST /api/v1/auth/refresh` | `AllowAnonymous` + RateLimit `RefreshPolicy` | Lee solo la cookie de la audiencia → **valida audiencia/usuario/rol/tenant fail-closed** → rota token → 200 `LoginResponse` + nueva cookie; 400 si `Origin` no resuelve; 403 de audiencia sin consumir ni limpiar; 403 de tenant sin limpiar; 401 `Auth.UserInvalid` sin limpiar; 401 + revocación familia si reuso; 401 + limpieza si token inválido/expirado |
+| `POST /api/v1/auth/logout` | `AllowAnonymous` + RateLimit `AuthPolicy` | Revoca token de la cookie de la audiencia (si existe) → borra solo esa cookie → 204 idempotente; 400 si `Origin` no resuelve |
 | `GET /api/v1/auth/me` | `Authorize` | Resuelve identidad desde claims JWT → 200 `CurrentUserResponse` (`userId`, `roleId`, `role`, `email`, `fullName`, `tenantId`); 401 si claims incompletos/inconsistentes (fail-closed ADR 0023) |
 
 #### 3.1 Rate limiting de autenticación (F1.J.0)
@@ -76,7 +77,7 @@ CREATE TABLE RefreshTokens (
   - `IRefreshTokenPurger` → `PurgeAsync(nowUtc, retention, batchSize)` (ADR 0033)
   - `ICurrentUserClaims` / `CurrentUserClaims` → lectura de claims desde `HttpContext.User`
 - **CQRS** (un archivo por comando/query, validador propio, `[AllowsNoTenant][PublicUseCase]`):
-  - `RefreshTokenCommand` / `RefreshTokenCommandHandler` → **busca token, valida reuso/expiración, valida usuario/rol/tenant fail-closed (ADR 0023), SOLO DESPUÉS rota** el token
+  - `RefreshTokenCommand` / `RefreshTokenCommandHandler` → recibe la audiencia resuelta por API; **busca token, valida reuso/expiración, valida audiencia/usuario/rol/tenant fail-closed (ADR 0023/0041), SOLO DESPUÉS rota** el token
   - `LogoutCommand` / `LogoutCommandHandler` → revoca token, idempotente
   - `GetCurrentUserQuery` / `GetCurrentUserQueryHandler` → resuelve identidad desde claims (sin BD)
 - **LoginCommandHandler** actualizado: emite y persiste refresh token inicial (`IssueAsync`).

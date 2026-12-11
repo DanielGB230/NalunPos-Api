@@ -95,6 +95,7 @@ public class AccessTokenLifetimeSqlServerIntegrationTests
                 builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
                 builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
                 builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+                AuthAudienceTestConfiguration.Apply(builder);
 
                 if (accessTokenLifetimeMinutes.HasValue)
                 {
@@ -116,6 +117,7 @@ public class AccessTokenLifetimeSqlServerIntegrationTests
 
                 builder.ConfigureTestServices(services =>
                 {
+                    AuthAudienceTestConfiguration.AddDefaultOrigin(services);
                     var outboxDescriptor = services.FirstOrDefault(d =>
                         d.ImplementationType == typeof(Pos.Api.BackgroundServices.OutboxProcessorBackgroundService));
                     if (outboxDescriptor != null) services.Remove(outboxDescriptor);

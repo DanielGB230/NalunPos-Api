@@ -36,7 +36,8 @@ namespace Pos.IntegrationTests;
 public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 {
     private const string SuperAdminPassword = "SuperRefreshPass123!";
-    private const string CookieName = "nalunpos_rt";
+    private const string TenantCookieName = AuthAudienceTestConfiguration.TenantCookieName;
+    private const string PlatformCookieName = AuthAudienceTestConfiguration.PlatformCookieName;
     private const string CookiePath = "/api/v1/auth";
 
     private static readonly JsonSerializerOptions s_camelCaseOptions = new()
@@ -78,6 +79,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
                 builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
                 builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
                 builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+                AuthAudienceTestConfiguration.Apply(builder);
 
                 builder.ConfigureAppConfiguration((_, config) =>
                 {
@@ -93,6 +95,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
                 builder.ConfigureTestServices(services =>
                 {
+                    AuthAudienceTestConfiguration.AddDefaultOrigin(services);
                     var outboxDescriptor = services.FirstOrDefault(d =>
                         d.ImplementationType == typeof(Pos.Api.BackgroundServices.OutboxProcessorBackgroundService));
                     if (outboxDescriptor != null) services.Remove(outboxDescriptor);
@@ -196,11 +199,14 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         return payload;
     }
 
-    private static string ReadRefreshCookie(HttpResponseMessage response)
+    private static string ReadRefreshCookie(HttpResponseMessage response, string cookieName)
     {
-        string setCookie = RefreshTokenCookieAssertions.AssertSetCookie(response, RefreshCookieExpectation.Issued)!;
+        string setCookie = RefreshTokenCookieAssertions.AssertSetCookie(
+            response,
+            RefreshCookieExpectation.Issued,
+            cookieName)!;
 
-        string token = setCookie.Split(';')[0][(CookieName.Length + 1)..];
+        string token = setCookie.Split(';')[0][(cookieName.Length + 1)..];
         Assert.Contains("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=strict", setCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains($"path={CookiePath}", setCookie, StringComparison.OrdinalIgnoreCase);
@@ -208,10 +214,13 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         return token;
     }
 
-    private static void AttachRefreshCookie(HttpClient client, string token)
+    private static void AttachRefreshCookie(
+        HttpClient client,
+        string token,
+        string cookieName = TenantCookieName)
     {
         client.DefaultRequestHeaders.Remove("Cookie");
-        client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"{CookieName}={token}");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", $"{cookieName}={token}");
     }
 
     private async Task<(Guid TenantId, string AdminEmail, LoginResponse AdminLogin)> CreateActiveTenantAndLoginAdminAsync(
@@ -244,14 +253,14 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         using var anonymousClient = CreateClient();
         var (email, password) = await SeedAndLoginSuperAdminAsync(anonymousClient);
 
-        // 1. Login: emite cookie nalunpos_rt con atributos exigidos
+        // 1. Login: emite la cookie de la audiencia Platform con atributos exigidos
         var loginResponse = await anonymousClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
-        string firstRefreshToken = ReadRefreshCookie(loginResponse);
+        string firstRefreshToken = ReadRefreshCookie(loginResponse, PlatformCookieName);
 
         // 2. Refresh: 200 con LoginResponse y expiresAtUtc en UTC ('Z') + rotación de cookie
         using var refreshClient = CreateClient();
-        AttachRefreshCookie(refreshClient, firstRefreshToken);
+        AttachRefreshCookie(refreshClient, firstRefreshToken, PlatformCookieName);
         var refreshResponse = await refreshClient.PostAsync("/api/v1/auth/refresh", content: null);
         Assert.Equal(HttpStatusCode.OK, refreshResponse.StatusCode);
 
@@ -267,12 +276,12 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         Assert.Equal(PlatformRoles.SuperAdmin, refreshedPayload.Role);
         Assert.Null(refreshedPayload.TenantId);
 
-        string secondRefreshToken = ReadRefreshCookie(refreshResponse);
+        string secondRefreshToken = ReadRefreshCookie(refreshResponse, PlatformCookieName);
         Assert.NotEqual(firstRefreshToken, secondRefreshToken);
 
         // 3. Reuso del token anterior: 401 ProblemDetails y revocación de toda la familia
         using var reuseClient = CreateClient();
-        AttachRefreshCookie(reuseClient, firstRefreshToken);
+        AttachRefreshCookie(reuseClient, firstRefreshToken, PlatformCookieName);
         var reuseResponse = await reuseClient.PostAsync("/api/v1/auth/refresh", content: null);
         Assert.Equal(HttpStatusCode.Unauthorized, reuseResponse.StatusCode);
         Assert.Equal("application/problem+json", reuseResponse.Content.Headers.ContentType?.MediaType);
@@ -283,14 +292,14 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         }
 
         // El 401 Auth.RefreshTokenInvalid es terminal: la cookie se limpia.
-        RefreshTokenCookieAssertions.AssertSetCookie(reuseResponse, RefreshCookieExpectation.Cleared);
+        RefreshTokenCookieAssertions.AssertSetCookie(reuseResponse, RefreshCookieExpectation.Cleared, PlatformCookieName);
 
         // 4. La cookie rotada también queda revocada por detección de reuso
         using var revokedFamilyClient = CreateClient();
-        AttachRefreshCookie(revokedFamilyClient, secondRefreshToken);
+        AttachRefreshCookie(revokedFamilyClient, secondRefreshToken, PlatformCookieName);
         var revokedFamilyResponse = await revokedFamilyClient.PostAsync("/api/v1/auth/refresh", content: null);
         Assert.Equal(HttpStatusCode.Unauthorized, revokedFamilyResponse.StatusCode);
-        RefreshTokenCookieAssertions.AssertSetCookie(revokedFamilyResponse, RefreshCookieExpectation.Cleared);
+        RefreshTokenCookieAssertions.AssertSetCookie(revokedFamilyResponse, RefreshCookieExpectation.Cleared, PlatformCookieName);
     }
 
     [Fact]
@@ -301,20 +310,23 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
         var loginResponse = await anonymousClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
-        string refreshToken = ReadRefreshCookie(loginResponse);
+        string refreshToken = ReadRefreshCookie(loginResponse, PlatformCookieName);
 
         using var logoutClient = CreateClient();
-        AttachRefreshCookie(logoutClient, refreshToken);
+        AttachRefreshCookie(logoutClient, refreshToken, PlatformCookieName);
         var logoutResponse = await logoutClient.PostAsync("/api/v1/auth/logout", content: null);
         Assert.Equal(HttpStatusCode.NoContent, logoutResponse.StatusCode);
 
-        string deleteCookie = RefreshTokenCookieAssertions.AssertSetCookie(logoutResponse, RefreshCookieExpectation.Cleared)!;
+        string deleteCookie = RefreshTokenCookieAssertions.AssertSetCookie(
+            logoutResponse,
+            RefreshCookieExpectation.Cleared,
+            PlatformCookieName)!;
         Assert.Contains($"path={CookiePath}", deleteCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=strict", deleteCookie, StringComparison.OrdinalIgnoreCase);
 
         // Refresh posterior con la cookie revocada -> 401
         using var refreshClient = CreateClient();
-        AttachRefreshCookie(refreshClient, refreshToken);
+        AttachRefreshCookie(refreshClient, refreshToken, PlatformCookieName);
         var refreshAfterLogout = await refreshClient.PostAsync("/api/v1/auth/refresh", content: null);
         Assert.Equal(HttpStatusCode.Unauthorized, refreshAfterLogout.StatusCode);
 
@@ -388,7 +400,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
         var loginResponse = await anonymousClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(adminEmail, "TenantRefreshPass123!"));
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
-        string refreshToken = ReadRefreshCookie(loginResponse);
+        string refreshToken = ReadRefreshCookie(loginResponse, TenantCookieName);
 
         // Suspender el tenant
         using var superAdminClient = CreateClient(superAdminLogin.Token);
@@ -457,7 +469,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
         var loginResponse = await anonymousClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(adminEmail, "TenantRefreshPass123!"));
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
-        string refreshToken = ReadRefreshCookie(loginResponse);
+        string refreshToken = ReadRefreshCookie(loginResponse, TenantCookieName);
 
         // Desactivar el usuario directamente en BD
         await using (var db = _fixture.CreateDbContext(tenantId: tenantId))
@@ -554,23 +566,23 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
         var loginResponse = await anonymousClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
-        string firstRefreshToken = ReadRefreshCookie(loginResponse);
+        string firstRefreshToken = ReadRefreshCookie(loginResponse, PlatformCookieName);
 
         using var winnerClient = CreateClient(factory, bearerToken: null);
-        AttachRefreshCookie(winnerClient, firstRefreshToken);
+        AttachRefreshCookie(winnerClient, firstRefreshToken, PlatformCookieName);
         var winnerResponse = await winnerClient.PostAsync("/api/v1/auth/refresh", content: null);
         Assert.Equal(HttpStatusCode.OK, winnerResponse.StatusCode);
-        string secondRefreshToken = ReadRefreshCookie(winnerResponse);
+        string secondRefreshToken = ReadRefreshCookie(winnerResponse, PlatformCookieName);
 
         // Reuso inmediato del token anterior dentro de la ventana: 409 sin cookie.
         using var reuseClient = CreateClient(factory, bearerToken: null);
-        AttachRefreshCookie(reuseClient, firstRefreshToken);
+        AttachRefreshCookie(reuseClient, firstRefreshToken, PlatformCookieName);
         var reuseResponse = await reuseClient.PostAsync("/api/v1/auth/refresh", content: null);
 
         Assert.Equal(HttpStatusCode.Conflict, reuseResponse.StatusCode);
         Assert.Equal("application/problem+json", reuseResponse.Content.Headers.ContentType?.MediaType);
 
-        RefreshTokenCookieAssertions.AssertSetCookie(reuseResponse, RefreshCookieExpectation.Absent);
+        RefreshTokenCookieAssertions.AssertSetCookie(reuseResponse, RefreshCookieExpectation.Absent, PlatformCookieName);
 
         using (var problem = JsonDocument.Parse(await reuseResponse.Content.ReadAsStringAsync()))
         {
@@ -579,7 +591,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
         // La familia sigue viva: el token rotado por el ganador refresca con 200.
         using var familyClient = CreateClient(factory, bearerToken: null);
-        AttachRefreshCookie(familyClient, secondRefreshToken);
+        AttachRefreshCookie(familyClient, secondRefreshToken, PlatformCookieName);
         var familyResponse = await familyClient.PostAsync("/api/v1/auth/refresh", content: null);
         Assert.Equal(HttpStatusCode.OK, familyResponse.StatusCode);
     }
@@ -593,12 +605,12 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
         var loginResponse = await anonymousClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
-        string refreshToken = ReadRefreshCookie(loginResponse);
+        string refreshToken = ReadRefreshCookie(loginResponse, PlatformCookieName);
 
         using var firstClient = CreateClient(factory, bearerToken: null);
         using var secondClient = CreateClient(factory, bearerToken: null);
-        AttachRefreshCookie(firstClient, refreshToken);
-        AttachRefreshCookie(secondClient, refreshToken);
+        AttachRefreshCookie(firstClient, refreshToken, PlatformCookieName);
+        AttachRefreshCookie(secondClient, refreshToken, PlatformCookieName);
 
         var responses = await Task.WhenAll(
             firstClient.PostAsync("/api/v1/auth/refresh", content: null),
@@ -614,11 +626,11 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
             Assert.Equal("Auth.RefreshConcurrent", problem.RootElement.GetProperty("code").GetString());
         }
 
-        RefreshTokenCookieAssertions.AssertSetCookie(conflicts[0], RefreshCookieExpectation.Absent);
+        RefreshTokenCookieAssertions.AssertSetCookie(conflicts[0], RefreshCookieExpectation.Absent, PlatformCookieName);
 
-        string winnerToken = ReadRefreshCookie(successes[0]);
+        string winnerToken = ReadRefreshCookie(successes[0], PlatformCookieName);
         using var winnerClient = CreateClient(factory, bearerToken: null);
-        AttachRefreshCookie(winnerClient, winnerToken);
+        AttachRefreshCookie(winnerClient, winnerToken, PlatformCookieName);
         var winnerRefresh = await winnerClient.PostAsync("/api/v1/auth/refresh", content: null);
         Assert.Equal(HttpStatusCode.OK, winnerRefresh.StatusCode);
 
@@ -636,7 +648,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
 
         var loginResponse = await anonymousClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, password));
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
-        string currentToken = ReadRefreshCookie(loginResponse);
+        string currentToken = ReadRefreshCookie(loginResponse, PlatformCookieName);
 
         var (familyId, familyExpiresAtUtc) = await ReadTokenFamilyAsync(currentToken);
         Assert.True(familyExpiresAtUtc > DateTime.UtcNow, "El login debe fijar una vigencia absoluta futura.");
@@ -644,11 +656,11 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         for (int rotation = 0; rotation < 3; rotation++)
         {
             using var refreshClient = CreateClient();
-            AttachRefreshCookie(refreshClient, currentToken);
+            AttachRefreshCookie(refreshClient, currentToken, PlatformCookieName);
             var refreshResponse = await refreshClient.PostAsync("/api/v1/auth/refresh", content: null);
             Assert.Equal(HttpStatusCode.OK, refreshResponse.StatusCode);
 
-            currentToken = ReadRefreshCookie(refreshResponse);
+            currentToken = ReadRefreshCookie(refreshResponse, PlatformCookieName);
             var (rotatedFamilyId, rotatedFamilyExpiresAtUtc) = await ReadTokenFamilyAsync(currentToken);
             Assert.Equal(familyId, rotatedFamilyId);
             Assert.Equal(familyExpiresAtUtc, rotatedFamilyExpiresAtUtc);
@@ -667,7 +679,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         }
 
         using var expiredClient = CreateClient();
-        AttachRefreshCookie(expiredClient, currentToken);
+        AttachRefreshCookie(expiredClient, currentToken, PlatformCookieName);
         var expiredResponse = await expiredClient.PostAsync("/api/v1/auth/refresh", content: null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, expiredResponse.StatusCode);
@@ -676,7 +688,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
             Assert.Equal("Auth.RefreshTokenInvalid", problem.RootElement.GetProperty("code").GetString());
         }
 
-        RefreshTokenCookieAssertions.AssertSetCookie(expiredResponse, RefreshCookieExpectation.Cleared);
+        RefreshTokenCookieAssertions.AssertSetCookie(expiredResponse, RefreshCookieExpectation.Cleared, PlatformCookieName);
 
         await using (var db = _fixture.CreateDbContext(isSuperAdmin: true))
         {

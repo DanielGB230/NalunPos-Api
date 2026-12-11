@@ -54,6 +54,7 @@ public class OutboxDeadLetterIntegrationTests : IAsyncLifetime
                 builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
                 builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
                 builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+                AuthAudienceTestConfiguration.Apply(builder);
 
                 builder.ConfigureTestServices(services =>
                 {

@@ -23,11 +23,13 @@ namespace Pos.IntegrationTests.Fixtures;
 public sealed class MsSqlWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly string _connectionString;
+    private readonly bool _addDefaultOrigin;
 
-    public MsSqlWebApplicationFactory(string connectionString)
+    public MsSqlWebApplicationFactory(string connectionString, bool addDefaultOrigin = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         _connectionString = connectionString;
+        _addDefaultOrigin = addDefaultOrigin;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -43,6 +45,7 @@ public sealed class MsSqlWebApplicationFactory : WebApplicationFactory<Program>
         builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
         builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
         builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+        AuthAudienceTestConfiguration.Apply(builder);
         builder.UseSetting("RateLimiting:AuthPolicy:PermitLimit", "1000");
         builder.UseSetting("RateLimiting:AuthPolicy:WindowMinutes", "1");
         builder.UseSetting("RateLimiting:AuthPolicy:QueueLimit", "0");
@@ -94,6 +97,11 @@ public sealed class MsSqlWebApplicationFactory : WebApplicationFactory<Program>
 
         builder.ConfigureTestServices(services =>
         {
+            if (_addDefaultOrigin)
+            {
+                AuthAudienceTestConfiguration.AddDefaultOrigin(services);
+            }
+
             var outboxDescriptor = services.FirstOrDefault(d =>
                 d.ImplementationType == typeof(Pos.Api.BackgroundServices.OutboxProcessorBackgroundService));
             if (outboxDescriptor != null)

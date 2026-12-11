@@ -293,6 +293,5 @@ public sealed class FakeRefreshTokenOptions : Pos.Application.Common.Options.Ref
     public FakeRefreshTokenOptions()
     {
         RefreshTokenDays = 7;
-        CookieName = "nalunpos_rt";
     }
 }

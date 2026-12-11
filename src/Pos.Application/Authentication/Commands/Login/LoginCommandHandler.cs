@@ -1,3 +1,4 @@
+using Pos.Application.Authentication;
 using Pos.Application.Common.Authentication;
 using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Interfaces;
@@ -101,6 +102,15 @@ public class LoginCommandHandler : ICommandHandler<LoginCommand, Result<LoginRes
 
         // El login exitoso reinicia de forma atómica el contador y el bloqueo.
         await _loginLockoutStore.ResetAsync(user.Id, cancellationToken);
+
+        // ── Audiencia del cliente (después de validar credenciales) ──
+        // SuperAdmin solo puede iniciar sesión en la audiencia Platform; los usuarios
+        // de tenant solo en la audiencia Tenant. Se comprueba antes de emitir el
+        // refresh token, de modo que un rechazo no crea ninguna sesión.
+        if (!ClientAudiencePolicy.Allows(command.Audience, roleName, user.TenantId))
+        {
+            return Result.Fail<LoginResponse>(AuthAudienceErrors.Mismatch);
+        }
 
         // ── Control de acceso por estado de tenant (después de validar credenciales) ──
         // Solo usuarios de tenant (TenantId != null) están sujetos a esta regla.

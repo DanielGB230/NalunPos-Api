@@ -70,7 +70,7 @@
 ## Consecuencias para el front
 
 - La sesión termina como máximo a los `FamilyAbsoluteDays` (30 por defecto) desde el login, aunque el cliente rote el refresh token con normalidad.
-- Al vencer la familia, `POST /api/v1/auth/refresh` responde `401` con código `Auth.RefreshTokenInvalid` y limpia la cookie `nalunpos_rt` (flujo ya contemplado en el ADR 0032). El front debe redirigir al login.
+- Al vencer la familia, `POST /api/v1/auth/refresh` responde `401` con código `Auth.RefreshTokenInvalid` y limpia la cookie de la audiencia actual (`nalunpos_rt` o `nalunpos_admin_rt`; flujo contemplado en los ADR 0032/0041). El front debe redirigir al login.
 - Un nuevo login crea una familia nueva y reinicia el contador absoluto.
 - El `Max-Age` de la cookie se recorta al tiempo restante de la familia, de modo que la cookie no sobreviva al token.
 - **No cambia el contrato OpenAPI**: no se añaden ni modifican endpoints, códigos ni esquemas HTTP.

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Pos.Api.Authentication;
 using Pos.Api.BackgroundServices;
 using Pos.Api.Common;
 using Pos.Api.Extensions;
@@ -83,7 +84,18 @@ builder.Services.AddOptions<RefreshTokenPurgeSettings>()
     .ValidateDataAnnotations()
     .ValidateOnStart();
 
-// 5c. Política de bloqueo progresivo por cuenta (F1.I.1). La validación se ejecuta
+// 5c. Audiencias de sesión (F1.J.1): Origin → {Platform, Tenant} y cookie por audiencia.
+//     El validador es el único mecanismo (fail-fast): orígenes válidos, sin solapes,
+//     cookies distintas y orígenes consistentes con CorsSettings:AllowedOrigins.
+builder.Services.AddSingleton<IValidateOptions<AuthAudiencesOptions>, AuthAudiencesOptionsValidator>();
+builder.Services.AddOptions<AuthAudiencesOptions>()
+    .Bind(builder.Configuration.GetSection(AuthAudiencesOptions.SectionName))
+    .ValidateOnStart();
+builder.Services.AddSingleton<AuthAudiencesOptions>(
+    sp => sp.GetRequiredService<IOptions<AuthAudiencesOptions>>().Value);
+builder.Services.AddSingleton<IClientAudienceResolver, ClientAudienceResolver>();
+
+// 5d. Política de bloqueo progresivo por cuenta (F1.I.1). La validación se ejecuta
 // con IStartupValidator antes de tocar la base de datos (ADR 0035).
 builder.Services.AddOptions<Pos.Application.Common.Options.LoginLockoutOptions>()
     .Bind(builder.Configuration.GetSection(Pos.Application.Common.Options.LoginLockoutOptions.SectionName))

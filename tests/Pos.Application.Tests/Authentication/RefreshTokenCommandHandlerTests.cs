@@ -1,5 +1,6 @@
 using Pos.Application.Authentication;
 using Pos.Application.Authentication.Commands.RefreshToken;
+using Pos.Application.Common.Authentication;
 using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Options;
 using Pos.Application.Tests.Support.Fakes;
@@ -101,12 +102,14 @@ public class RefreshTokenCommandHandlerTests
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 
-    private static RefreshTokenCommand Command(string? rawToken = null) => new(rawToken ?? s_rawToken);
+    private static RefreshTokenCommand Command(
+        string? rawToken = null,
+        ClientAudience audience = ClientAudience.Platform) => new(rawToken ?? s_rawToken, audience);
 
     [Fact]
     public async Task HandleAsync_WithEmptyToken_ShouldReturnInvalidWithoutTouchingStore()
     {
-        var result = await _handler.HandleAsync(new RefreshTokenCommand("   "));
+        var result = await _handler.HandleAsync(new RefreshTokenCommand("   ", ClientAudience.Platform));
 
         Assert.True(result.IsFailure);
         Assert.Equal(RefreshTokenErrors.InvalidCode, result.Error.Code);
@@ -213,7 +216,7 @@ public class RefreshTokenCommandHandlerTests
         string tokenHash = HashOf(s_rawToken);
         SeedToken(user, tokenHash);
 
-        var result = await _handler.HandleAsync(Command());
+        var result = await _handler.HandleAsync(Command(audience: ClientAudience.Tenant));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ErrorType.Forbidden, result.Error.Type);

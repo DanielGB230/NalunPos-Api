@@ -240,7 +240,10 @@ public class TransportSecurityIntegrationTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         string setCookie = RefreshTokenCookieAssertions
-            .AssertSetCookie(response, RefreshCookieExpectation.Issued)!;
+            .AssertSetCookie(
+                response,
+                RefreshCookieExpectation.Issued,
+                AuthAudienceTestConfiguration.PlatformCookieName)!;
 
         setCookie.Should().ContainEquivalentOf("secure");
         setCookie.Should().ContainEquivalentOf("httponly");

@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Pos.Infrastructure.Persistence.Seed;
+using Pos.IntegrationTests.Fixtures;
 using Xunit;
 
 [Collection("IntegrationTests")]
@@ -26,6 +27,7 @@ public class SecurityStartupTests
                 builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
                 builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
                 builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+                AuthAudienceTestConfiguration.Apply(builder);
 
                 configure?.Invoke(builder);
             });
@@ -57,6 +59,7 @@ public class SecurityStartupTests
                 builder.UseSetting("SuperAdminSettings:Email", "admin@enterprise.com");
                 builder.UseSetting("SuperAdminSettings:Password", "SuperSecurePassword123!");
                 builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+                AuthAudienceTestConfiguration.Apply(builder);
                 // Sin JwtSettings configurado
             });
 
@@ -73,6 +76,7 @@ public class SecurityStartupTests
         using var factory = CreateBaseFactory(builder =>
         {
             builder.UseSetting("CorsSettings:AllowedOrigins:0", "");
+            AuthAudienceTestConfiguration.Apply(builder);
             builder.UseSetting("CorsSettings:AllowedOrigins:1", "");
         });
 
@@ -95,6 +99,7 @@ public class SecurityStartupTests
         {
             builder.UseSetting("ConnectionStrings:DefaultConnection", unreachableConnection);
             builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200/");
+            AuthAudienceTestConfiguration.Apply(builder);
         });
 
         Action act = () => _ = factory.CreateClient();

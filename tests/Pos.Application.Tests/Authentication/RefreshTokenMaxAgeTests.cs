@@ -95,7 +95,7 @@ public class RefreshTokenMaxAgeTests
         var user = SeedActiveSuperAdmin();
 
         var result = await BuildLoginHandler(Options()).HandleAsync(
-            new LoginCommand(user.Email.Value, "Password123!"));
+            new LoginCommand(user.Email.Value, "Password123!", Pos.Application.Common.Authentication.ClientAudience.Platform));
 
         Assert.True(result.IsSuccess);
         Assert.Equal((int)TimeSpan.FromDays(7).TotalSeconds, result.Value.RefreshTokenMaxAgeSeconds);
@@ -109,7 +109,7 @@ public class RefreshTokenMaxAgeTests
         var user = SeedActiveSuperAdmin();
 
         var result = await BuildLoginHandler(Options()).HandleAsync(
-            new LoginCommand(user.Email.Value, "Password123!"));
+            new LoginCommand(user.Email.Value, "Password123!", Pos.Application.Common.Authentication.ClientAudience.Platform));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(3600, result.Value.RefreshTokenMaxAgeSeconds);
@@ -128,7 +128,7 @@ public class RefreshTokenMaxAgeTests
             expiresAtUtc: UtcNow.AddDays(7),
             familyExpiresAtUtc: UtcNow.AddDays(30));
 
-        var result = await BuildRefreshHandler(Options()).HandleAsync(new RefreshTokenCommand(s_rawToken));
+        var result = await BuildRefreshHandler(Options()).HandleAsync(new RefreshTokenCommand(s_rawToken, Pos.Application.Common.Authentication.ClientAudience.Platform));
 
         Assert.True(result.IsSuccess);
         Assert.Equal((int)TimeSpan.FromDays(7).TotalSeconds, result.Value.RefreshTokenMaxAgeSeconds);
@@ -147,7 +147,7 @@ public class RefreshTokenMaxAgeTests
             expiresAtUtc: UtcNow.AddMinutes(30),
             familyExpiresAtUtc: UtcNow.AddMinutes(30));
 
-        var result = await BuildRefreshHandler(Options()).HandleAsync(new RefreshTokenCommand(s_rawToken));
+        var result = await BuildRefreshHandler(Options()).HandleAsync(new RefreshTokenCommand(s_rawToken, Pos.Application.Common.Authentication.ClientAudience.Platform));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1800, result.Value.RefreshTokenMaxAgeSeconds);
@@ -166,7 +166,7 @@ public class RefreshTokenMaxAgeTests
             expiresAtUtc: UtcNow.AddSeconds(-1),
             familyExpiresAtUtc: UtcNow.AddSeconds(-1));
 
-        var result = await BuildRefreshHandler(Options()).HandleAsync(new RefreshTokenCommand(s_rawToken));
+        var result = await BuildRefreshHandler(Options()).HandleAsync(new RefreshTokenCommand(s_rawToken, Pos.Application.Common.Authentication.ClientAudience.Platform));
 
         Assert.True(result.IsFailure);
         Assert.Equal(RefreshTokenErrors.InvalidCode, result.Error.Code);

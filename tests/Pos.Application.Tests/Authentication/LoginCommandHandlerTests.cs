@@ -1,6 +1,7 @@
 using Pos.Application.Tests.Support;
 using Pos.Application.Tests.Support.Fakes;
 using Pos.Application.Authentication.Commands.Login;
+using Pos.Application.Common.Authentication;
 using Pos.Application.Common.Options;
 using Pos.Domain.Common;
 using Pos.Domain.Entities;
@@ -55,7 +56,7 @@ public class LoginCommandHandlerTests
             timeProvider: TimeProvider.System);
         _authUserLookup.Users.Add(user);
 
-        var command = new LoginCommand("superadmin@pos.com", "Password123!");
+        var command = new LoginCommand("superadmin@pos.com", "Password123!", ClientAudience.Platform);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -87,7 +88,7 @@ public class LoginCommandHandlerTests
             timeProvider: TimeProvider.System);
         _authUserLookup.Users.Add(user);
 
-        var command = new LoginCommand("expiration@pos.com", "Password123!");
+        var command = new LoginCommand("expiration@pos.com", "Password123!", ClientAudience.Platform);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -117,7 +118,7 @@ public class LoginCommandHandlerTests
         _authUserLookup.SetRoleName(tenantAdminRoleId, TenantRoles.TenantAdmin);
         _tenantStatusReader.SetStatus(tenantId, TenantStatus.Active);
 
-        var command = new LoginCommand("admin@tenant.com", "SecretPassword!");
+        var command = new LoginCommand("admin@tenant.com", "SecretPassword!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -155,7 +156,7 @@ public class LoginCommandHandlerTests
         _authUserLookup.SetRoleName(roleId, canonicalRoleName);
         _tenantStatusReader.SetStatus(tenantId, TenantStatus.Active);
 
-        var command = new LoginCommand(email, "SecretPassword123!");
+        var command = new LoginCommand(email, "SecretPassword123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -184,7 +185,7 @@ public class LoginCommandHandlerTests
         _authUserLookup.SetRoleName(user.RoleId, TenantRoles.TenantAdmin);
         _tenantStatusReader.SetStatus(tenantId, TenantStatus.PendingProvisioning);
 
-        var command = new LoginCommand("pending@tenant.com", "Password123!");
+        var command = new LoginCommand("pending@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -212,7 +213,7 @@ public class LoginCommandHandlerTests
         _authUserLookup.SetRoleName(user.RoleId, TenantRoles.TenantAdmin);
         _tenantStatusReader.SetStatus(tenantId, TenantStatus.Suspended);
 
-        var command = new LoginCommand("suspended@tenant.com", "Password123!");
+        var command = new LoginCommand("suspended@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -240,7 +241,7 @@ public class LoginCommandHandlerTests
         _authUserLookup.SetRoleName(user.RoleId, TenantRoles.TenantAdmin);
         // No se configura status → GetStatusAsync devuelve null (fail-closed)
 
-        var command = new LoginCommand("missing@tenant.com", "Password123!");
+        var command = new LoginCommand("missing@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -269,7 +270,7 @@ public class LoginCommandHandlerTests
         _authUserLookup.SetRoleName(user.RoleId, TenantRoles.TenantAdmin);
         _tenantStatusReader.SetStatus(tenantId, TenantStatus.Suspended);
 
-        var command = new LoginCommand("suspended@tenant.com", "WrongPassword!");
+        var command = new LoginCommand("suspended@tenant.com", "WrongPassword!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -295,7 +296,7 @@ public class LoginCommandHandlerTests
         user.Deactivate(TimeProvider.System);
         _authUserLookup.Users.Add(user);
 
-        var command = new LoginCommand("inactive@tenant.com", "Password123!");
+        var command = new LoginCommand("inactive@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -325,7 +326,7 @@ public class LoginCommandHandlerTests
         _authUserLookup.SetRoleName(missingRoleId, "__CORRUPTED__");
         _tenantStatusReader.SetStatus(tenantId, TenantStatus.Active);
 
-        var command = new LoginCommand("corrupt@tenant.com", "Password123!");
+        var command = new LoginCommand("corrupt@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -349,7 +350,7 @@ public class LoginCommandHandlerTests
             timeProvider: TimeProvider.System);
         _authUserLookup.Users.Add(user);
 
-        var command = new LoginCommand("escalated@tenant.com", "Password123!");
+        var command = new LoginCommand("escalated@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -373,7 +374,7 @@ public class LoginCommandHandlerTests
             timeProvider: TimeProvider.System);
         _authUserLookup.Users.Add(user);
 
-        var command = new LoginCommand("orphan@platform.com", "Password123!");
+        var command = new LoginCommand("orphan@platform.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -387,7 +388,7 @@ public class LoginCommandHandlerTests
     public async Task HandleAsync_WithNonExistentEmail_ShouldReturnUnauthorizedErrorWithoutRevealingEmailNotExists()
     {
         // Arrange
-        var command = new LoginCommand("nonexistent@domain.com", "Password123!");
+        var command = new LoginCommand("nonexistent@domain.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -403,7 +404,7 @@ public class LoginCommandHandlerTests
     {
         // Arrange: el usuario no existe, pero el handler debe pagar SIEMPRE un coste de
         // verificación equivalente para no filtrar la existencia por tiempo de respuesta.
-        var command = new LoginCommand("nonexistent@domain.com", "Password123!");
+        var command = new LoginCommand("nonexistent@domain.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -428,7 +429,7 @@ public class LoginCommandHandlerTests
         user.Deactivate(TimeProvider.System);
         _authUserLookup.Users.Add(user);
 
-        var command = new LoginCommand("inactive@tenant.com", "Password123!");
+        var command = new LoginCommand("inactive@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -443,7 +444,7 @@ public class LoginCommandHandlerTests
     {
         // Arrange
         var user = CreateActiveTenantUser("wrong-password@tenant.com", "RightPassword!");
-        var command = new LoginCommand("wrong-password@tenant.com", "WrongPassword!");
+        var command = new LoginCommand("wrong-password@tenant.com", "WrongPassword!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -466,7 +467,7 @@ public class LoginCommandHandlerTests
         // Arrange: el hasher falla por infraestructura, no por contraseña incorrecta.
         var user = CreateActiveTenantUser("hasher-failure@tenant.com", "RightPassword!");
         _passwordHasher.VerifyException = new SimulatedInfrastructureException("fallo simulado de derivación");
-        var command = new LoginCommand("hasher-failure@tenant.com", "AnyPassword!");
+        var command = new LoginCommand("hasher-failure@tenant.com", "AnyPassword!", ClientAudience.Tenant);
 
         // Act
         var exception = await Assert.ThrowsAsync<SimulatedInfrastructureException>(
@@ -484,7 +485,7 @@ public class LoginCommandHandlerTests
     {
         // Arrange
         var user = CreateActiveTenantUser("reset@tenant.com", "Password123!");
-        var command = new LoginCommand("reset@tenant.com", "Password123!");
+        var command = new LoginCommand("reset@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -504,7 +505,7 @@ public class LoginCommandHandlerTests
             _loginLockoutOptions.MaxFailedAttempts,
             _timeProvider.GetUtcNow().UtcDateTime.AddMinutes(10));
 
-        var command = new LoginCommand("locked@tenant.com", "Password123!");
+        var command = new LoginCommand("locked@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -551,7 +552,7 @@ public class LoginCommandHandlerTests
             timeProvider: TimeProvider.System);
         _authUserLookup.Users.Add(user);
 
-        var command = new LoginCommand("user@tenant.com", "WrongPassword!");
+        var command = new LoginCommand("user@tenant.com", "WrongPassword!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -575,7 +576,7 @@ public class LoginCommandHandlerTests
         string? hashObservedAtIssue = null;
         _refreshTokenStore.OnIssue = _ => hashObservedAtIssue = user.PasswordHash.Value;
 
-        var command = new LoginCommand("rehash@tenant.com", "Password123!");
+        var command = new LoginCommand("rehash@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -601,7 +602,7 @@ public class LoginCommandHandlerTests
         Assert.Null(user.UpdatedAtUtc);
         _passwordHasher.NeedsRehashResult = true;
 
-        var command = new LoginCommand("rehash-not-update@tenant.com", "Password123!");
+        var command = new LoginCommand("rehash-not-update@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -621,7 +622,7 @@ public class LoginCommandHandlerTests
         _passwordHasher.HashCalls.Clear();
         _passwordHasher.NeedsRehashResult = false;
 
-        var command = new LoginCommand("current@tenant.com", "Password123!");
+        var command = new LoginCommand("current@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -643,7 +644,7 @@ public class LoginCommandHandlerTests
         _passwordHasher.HashCalls.Clear();
         _passwordHasher.NeedsRehashResult = true;
 
-        var command = new LoginCommand("no-rehash@tenant.com", "WrongPassword!");
+        var command = new LoginCommand("no-rehash@tenant.com", "WrongPassword!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);
@@ -666,7 +667,7 @@ public class LoginCommandHandlerTests
         _passwordHasher.NeedsRehashResult = true;
         _tenantStatusReader.SetStatus(user.TenantId!.Value, TenantStatus.Suspended);
 
-        var command = new LoginCommand("suspended-rehash@tenant.com", "Password123!");
+        var command = new LoginCommand("suspended-rehash@tenant.com", "Password123!", ClientAudience.Tenant);
 
         // Act
         var result = await _handler.HandleAsync(command, CancellationToken.None);

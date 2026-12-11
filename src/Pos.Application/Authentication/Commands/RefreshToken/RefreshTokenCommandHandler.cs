@@ -1,3 +1,5 @@
+using Pos.Application.Authentication;
+using Pos.Application.Common.Authentication;
 using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Options;
@@ -84,6 +86,14 @@ public class RefreshTokenCommandHandler : ICommandHandler<RefreshTokenCommand, R
             return DomainError.Unauthorized(
                 "Auth.UserInvalid",
                 "El usuario asociado al refresh token no existe o está inactivo.");
+        }
+
+        // La sesión solo se restaura en la audiencia a la que pertenece el usuario.
+        // El token no se consume ni la cookie se borra: el cliente debe usar la
+        // cookie de su propia audiencia.
+        if (!ClientAudiencePolicy.Allows(command.Audience, authUser.Role, authUser.User.TenantId))
+        {
+            return Result.Fail<LoginResponse>(AuthAudienceErrors.Mismatch);
         }
 
         // Control de acceso por estado de tenant (solo usuarios de tenant).

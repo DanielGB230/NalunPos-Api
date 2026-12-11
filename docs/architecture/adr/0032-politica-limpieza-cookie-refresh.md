@@ -2,8 +2,9 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-21
+- **Actualización:** 2026-12-11 — F1.J.1: todas las operaciones reciben la audiencia resuelta y actúan solo sobre su cookie (`nalunpos_rt` o `nalunpos_admin_rt`); ver ADR 0041.
 - **Contexto:** Cierra el comportamiento descrito en el ADR 0030 (línea 22) y precisa el alcance del ADR 0031 (línea 45). `ToAuthResultAsync` es compartido por login y refresh y borraba la cookie `nalunpos_rt` en **cualquier** error salvo `Auth.RefreshConcurrent`.
-- **Alcance:** Decisión de cuándo se elimina la cookie HttpOnly de refresh. No incluye revocación de sesiones por eventos de seguridad, vigencia absoluta de la familia ni purga de tokens.
+- **Alcance:** Decisión de cuándo se elimina la cookie HttpOnly de refresh de una audiencia. No incluye revocación de sesiones por eventos de seguridad, vigencia absoluta de la familia ni purga de tokens.
 
 ## Problema
 
@@ -19,9 +20,9 @@ En todos esos casos el navegador perdía el token aunque la sesión siguiera sie
 ## Decisión
 
 1. **Una sola fuente de la regla:** `RefreshTokenCookiePolicy.ShouldClear(DomainError)` en `src/Pos.Api/Extensions` devuelve `true` únicamente cuando el código es `Auth.RefreshTokenInvalid` (comparación `Ordinal`, sin literales: referencia `RefreshTokenErrors.InvalidCode` de Application).
-2. **API cerrada del writer:** `RefreshTokenCookieWriter.Clear(HttpResponse)` pasa a privado. La superficie pública queda en `Write(...)`, `ClearIfSessionEnded(HttpResponse, DomainError)` —consulta la política y solo entonces borra— y `ClearOnLogout(HttpResponse)` —borra siempre—. `ToAuthResultAsync` llama a `ClearIfSessionEnded(controller.Response, result.Error)` sin condicional propio; el caso especial del 409 queda cubierto por la regla general. Una guarda de arquitectura por reflexión fija esa superficie y prohíbe cualquier método público/interno que borre recibiendo solo `HttpResponse` salvo `ClearOnLogout`.
-3. **Logout no cambia:** llama a `ClearOnLogout(Response)` y sigue borrando la cookie siempre, de forma idempotente, con independencia del resultado del comando.
-4. **OpenAPI no cambia:** no se modifican los `[ProducesResponseType]` ni el contrato HTTP.
+2. **API cerrada del writer:** `RefreshTokenCookieWriter.Clear(HttpResponse, ClientAudience)` es privado. La superficie pública queda en `Write(...)`, `ClearIfSessionEnded(HttpResponse, ClientAudience, DomainError)` —consulta la política y solo entonces borra—, `ClearOnLogout(HttpResponse, ClientAudience)` —borra siempre— y `CookieNameFor(ClientAudience)` para que el controlador lea exclusivamente la cookie resuelta. `ToAuthResultAsync` llama a `ClearIfSessionEnded(controller.Response, audience, result.Error)` sin condicional propio; el caso especial del 409 queda cubierto por la regla general. Una guarda de arquitectura por reflexión fija esa superficie y prohíbe cualquier método público/interno que borre recibiendo solo `HttpResponse` salvo `ClearOnLogout`.
+3. **Logout:** llama a `ClearOnLogout(Response, audience)` y borra únicamente la cookie de esa audiencia, siempre y de forma idempotente, con independencia del resultado del comando. La cookie de la otra audiencia no se toca (ADR 0041).
+4. **OpenAPI:** login/refresh/logout documentan 400 `Auth.AudienceUnresolved`; login/refresh documentan 403 `Auth.AudienceMismatch`. Ninguno de esos errores borra cookies.
 
 Consecuencia directa: la cookie solo se elimina cuando la sesión murió definitivamente (token inexistente, expirado, revocado por logout o por reuso fuera de la ventana de tolerancia).
 
@@ -46,7 +47,8 @@ Consecuencia directa: la cookie solo se elimina cuando la sesión murió definit
 - Mientras el tenant esté suspendido, el refresh **bloquea** la emisión de tokens (403) **sin borrar la cookie**; al reactivar el tenant, la **reactivación reanuda** la sesión con el mismo token dentro de su vigencia.
 - Al reactivar un usuario **no se reanuda** el token revocado al desactivarlo: la revocación es terminal para esa sesión (ADR 0034). La ruta recuperable 401 `Auth.UserInvalid` queda como defensa en profundidad para desactivaciones fuera del comando de estado.
 - Un login fallido no afecta a una sesión válida en otra pestaña.
-- `Auth.RefreshTokenInvalid` sigue limpiando la cookie: token inexistente, expirado, revocado por logout, por cambio de estado del usuario o por reuso fuera de la ventana.
+- `Auth.AudienceMismatch` (403) no consume el refresh token ni limpia la cookie; `Auth.AudienceUnresolved` (400) ocurre antes de seleccionar audiencia y tampoco toca cookies (ADR 0041).
+- `Auth.RefreshTokenInvalid` sigue limpiando únicamente la cookie de la audiencia actual: token inexistente, expirado, revocado por logout, por cambio de estado del usuario o por reuso fuera de la ventana.
 
 ## Contrato para el frontend
 
@@ -59,3 +61,4 @@ Consecuencia directa: la cookie solo se elimina cuando la sesión murió definit
 - [ADR 0030](0030-refresh-tokens-rotativos-cookie-httponly.md): refresh tokens rotativos y cookie HttpOnly.
 - [ADR 0031](0031-ventana-tolerancia-rotacion-refresh-token.md): ventana de tolerancia y 409 `Auth.RefreshConcurrent`.
 - [ADR 0034](0034-revocacion-sesiones-cambio-estado-usuario.md): revocación de sesiones al cambiar el estado del usuario.
+- [ADR 0041](0041-audiencia-de-sesion-y-cookies-por-cliente.md): audiencia por `Origin` y una cookie por aplicación cliente.

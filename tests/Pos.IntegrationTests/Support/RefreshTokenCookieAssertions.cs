@@ -19,56 +19,61 @@ public enum RefreshCookieExpectation
 
 /// <summary>
 /// Único punto de verdad de las pruebas de integración para verificar la cabecera
-/// <c>Set-Cookie</c> de la cookie de refresh <c>nalunpos_rt</c>.
-/// Evita repetir el parseo de cabeceras en cada prueba (ADR 0032).
+/// <c>Set-Cookie</c> de la cookie de refresh por audiencia (<c>nalunpos_rt</c> para la
+/// Web del tenant y <c>nalunpos_admin_rt</c> para el Admin de plataforma).
+/// Evita repetir el parseo de cabeceras en cada prueba (ADR 0032/0041).
 /// </summary>
 public static class RefreshTokenCookieAssertions
 {
-    /// <summary>Nombre de la cookie de refresh del contrato HTTP.</summary>
-    public const string CookieName = "nalunpos_rt";
+    /// <summary>Nombre por defecto: cookie de refresh de la Web del tenant.</summary>
+    public const string CookieName = Fixtures.AuthAudienceTestConfiguration.TenantCookieName;
 
     /// <summary>
-    /// Valida la cabecera <c>Set-Cookie</c> de la cookie de refresh según la expectativa
-    /// y devuelve el valor crudo de la cookie cuando la respuesta la emite
+    /// Valida la cabecera <c>Set-Cookie</c> de la cookie de refresh indicada según la
+    /// expectativa y devuelve el valor crudo de la cookie cuando la respuesta la emite
     /// (<see cref="RefreshCookieExpectation.Issued"/> o <see cref="RefreshCookieExpectation.Cleared"/>).
     /// </summary>
-    public static string? AssertSetCookie(HttpResponseMessage response, RefreshCookieExpectation expectation)
+    public static string? AssertSetCookie(
+        HttpResponseMessage response,
+        RefreshCookieExpectation expectation,
+        string? cookieName = null)
     {
         ArgumentNullException.ThrowIfNull(response);
 
+        string name = cookieName ?? CookieName;
         string? setCookie = response.Headers.TryGetValues("Set-Cookie", out var values)
-            ? values.FirstOrDefault(v => v.StartsWith($"{CookieName}=", StringComparison.OrdinalIgnoreCase))
+            ? values.FirstOrDefault(v => v.StartsWith($"{name}=", StringComparison.OrdinalIgnoreCase))
             : null;
 
         if (expectation == RefreshCookieExpectation.Absent)
         {
             Assert.True(
                 setCookie is null,
-                $"La respuesta no debe emitir una cookie {CookieName}. Set-Cookie: {setCookie ?? "<ninguna>"}");
+                $"La respuesta no debe emitir una cookie {name}. Set-Cookie: {setCookie ?? "<ninguna>"}");
             return null;
         }
 
         Assert.True(
             setCookie is not null,
-            $"La respuesta debe emitir la cookie {CookieName}. Expectativa: {expectation}.");
+            $"La respuesta debe emitir la cookie {name}. Expectativa: {expectation}.");
 
-        string cookieValue = setCookie!.Split(';')[0][(CookieName.Length + 1)..];
+        string cookieValue = setCookie!.Split(';')[0][(name.Length + 1)..];
 
         if (expectation == RefreshCookieExpectation.Issued)
         {
             Assert.False(
                 string.IsNullOrWhiteSpace(cookieValue),
-                $"La cookie {CookieName} debe transportar un token opaco no vacío. Set-Cookie: {setCookie}");
+                $"La cookie {name} debe transportar un token opaco no vacío. Set-Cookie: {setCookie}");
             return setCookie;
         }
 
         Assert.True(
             string.IsNullOrEmpty(cookieValue),
-            $"La cookie de limpieza {CookieName} debe llegar vacía. Set-Cookie: {setCookie}");
+            $"La cookie de limpieza {name} debe llegar vacía. Set-Cookie: {setCookie}");
         Assert.True(
             setCookie.Contains("max-age=0", StringComparison.OrdinalIgnoreCase) ||
             setCookie.Contains("expires=thu, 01 jan 1970", StringComparison.OrdinalIgnoreCase),
-            $"La cookie de limpieza {CookieName} debe expirar de inmediato. Set-Cookie: {setCookie}");
+            $"La cookie de limpieza {name} debe expirar de inmediato. Set-Cookie: {setCookie}");
 
         return setCookie;
     }

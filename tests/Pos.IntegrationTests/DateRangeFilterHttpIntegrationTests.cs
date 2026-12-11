@@ -63,6 +63,7 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
                 builder.UseSetting("JwtSettings:Issuer", "NalunPosApi");
                 builder.UseSetting("JwtSettings:Audience", "NalunPosClients");
                 builder.UseSetting("CorsSettings:AllowedOrigins:0", "http://localhost:4200");
+                AuthAudienceTestConfiguration.Apply(builder);
 
                 builder.ConfigureAppConfiguration((_, config) =>
                 {
@@ -77,6 +78,7 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
 
                 builder.ConfigureTestServices(services =>
                 {
+                    AuthAudienceTestConfiguration.AddDefaultOrigin(services);
                     var outboxDescriptor = services.FirstOrDefault(d =>
                         d.ImplementationType == typeof(Pos.Api.BackgroundServices.OutboxProcessorBackgroundService));
                     if (outboxDescriptor != null) services.Remove(outboxDescriptor);

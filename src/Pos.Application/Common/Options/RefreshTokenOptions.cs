@@ -3,8 +3,9 @@ using System.ComponentModel.DataAnnotations;
 namespace Pos.Application.Common.Options;
 
 /// <summary>
-/// Opciones del refresh token (duración deslizante, vigencia absoluta de la familia
-/// y nombre de cookie). Consumida por los handlers de login y rotación en Application.
+/// Opciones del refresh token (duración deslizante y vigencia absoluta de la familia).
+/// Consumida por los handlers de login y rotación en Application. El nombre de la
+/// cookie es una decisión de la capa API por audiencia (<c>Auth:Audiences</c>).
 /// Se registra y valida en Program.cs con <c>ValidateDataAnnotations()</c> +
 /// <c>ValidateOnStart()</c>.
 /// </summary>
@@ -24,13 +25,6 @@ public class RefreshTokenOptions : IValidatableObject
     /// </summary>
     [Range(1, 365, ErrorMessage = "FamilyAbsoluteDays debe estar entre 1 y 365.")]
     public int FamilyAbsoluteDays { get; set; } = 30;
-
-    /// <summary>
-    /// Nombre de la cookie HttpOnly que transporta el refresh token.
-    /// </summary>
-    [Required(ErrorMessage = "CookieName es requerido.")]
-    [MinLength(1, ErrorMessage = "CookieName no puede estar vacío.")]
-    public string CookieName { get; set; } = "nalunpos_rt";
 
     /// <summary>
     /// Vigencia deslizante del refresh token como <see cref="TimeSpan"/>.

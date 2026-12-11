@@ -684,14 +684,15 @@ public class ArchitectureTests
         [
             "ClearIfSessionEnded",
             "ClearOnLogout",
+            "CookieNameFor",
             "Write"
         ];
         Array.Sort(expectedNames, StringComparer.Ordinal);
 
         Assert.True(
             expectedNames.SequenceEqual(actualNames, StringComparer.Ordinal),
-            "RefreshTokenCookieWriter debe exponer exactamente Write, ClearIfSessionEnded y ClearOnLogout " +
-            $"(ADR 0032). API pública/interna detectada: [{string.Join(", ", actualNames)}].");
+            "RefreshTokenCookieWriter debe exponer exactamente Write, ClearIfSessionEnded, ClearOnLogout " +
+            $"y CookieNameFor (ADR 0032/0041). API pública/interna detectada: [{string.Join(", ", actualNames)}].");
 
         // Ningún método público/interno con solo HttpResponse puede borrar la cookie:
         // debe exigir DomainError y pasar por la política, salvo el borrado idempotente del logout.

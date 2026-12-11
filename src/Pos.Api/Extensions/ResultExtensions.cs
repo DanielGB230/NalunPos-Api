@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Pos.Api.Common;
 using Pos.Application.Authentication.Commands.Login;
+using Pos.Application.Common.Authentication;
 using Pos.Domain.Common;
 
 namespace Pos.Api.Extensions;
@@ -118,13 +119,16 @@ public static class ResultExtensions
 
     /// <summary>
     /// Convierte un <see cref="Result{LoginResponse}"/> de login/refresh en 200 OK con la
-    /// respuesta plana y escribe la cookie HttpOnly <c>nalunpos_rt</c>. En caso de error
-    /// retorna el ProblemDetails usando <see cref="IProblemDetailsService"/> (content-type
-    /// <c>application/problem+json</c>). La cookie solo se borra cuando
-    /// <see cref="RefreshTokenCookiePolicy.ShouldClear"/> lo indica
+    /// respuesta plana y escribe la cookie HttpOnly de la audiencia resuelta (<c>Origin</c>).
+    /// En caso de error retorna el ProblemDetails usando <see cref="IProblemDetailsService"/>
+    /// (content-type <c>application/problem+json</c>). La cookie de la audiencia solo se
+    /// borra cuando <see cref="RefreshTokenCookiePolicy.ShouldClear"/> lo indica
     /// (<c>Auth.RefreshTokenInvalid</c>); los errores recuperables la conservan (ADR 0032).
     /// </summary>
-    public static async Task<ActionResult> ToAuthResultAsync(this ControllerBase controller, Result<LoginResponse> result)
+    public static async Task<ActionResult> ToAuthResultAsync(
+        this ControllerBase controller,
+        Result<LoginResponse> result,
+        ClientAudience audience)
     {
         var cookieWriter = controller.HttpContext.RequestServices.GetRequiredService<RefreshTokenCookieWriter>();
 
@@ -133,16 +137,30 @@ public static class ResultExtensions
             var response = result.Value;
             cookieWriter.Write(
                 controller.Response,
+                audience,
                 response.RefreshToken!,
                 response.RefreshTokenMaxAgeSeconds);
             return controller.Ok(response);
         }
 
-        // La cookie solo se limpia cuando la sesión murió definitivamente
-        // (Auth.RefreshTokenInvalid). Ver ADR 0032 y RefreshTokenCookiePolicy.
-        cookieWriter.ClearIfSessionEnded(controller.Response, result.Error);
+        // La cookie de ESTA audiencia solo se limpia cuando la sesión murió
+        // definitivamente (Auth.RefreshTokenInvalid). Ver ADR 0032 y RefreshTokenCookiePolicy.
+        cookieWriter.ClearIfSessionEnded(controller.Response, audience, result.Error);
+        return await controller.ToAuthProblemAsync(result.Error);
+    }
+
+    /// <summary>
+    /// Escribe un ProblemDetails de autenticación (RFC 9457) sin tocar ninguna cookie.
+    /// Se usa para errores anteriores a la selección de audiencia (por ejemplo, un
+    /// <c>Origin</c> ausente o desconocido).
+    /// </summary>
+    public static async Task<ActionResult> ToAuthProblemAsync(this ControllerBase controller, DomainError error)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(error);
+
         var problemDetailsService = controller.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>();
-        var statusCode = result.Error.Type switch
+        var statusCode = error.Type switch
         {
             ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
@@ -155,16 +173,16 @@ public static class ResultExtensions
         var problemDetails = new Microsoft.AspNetCore.Mvc.ProblemDetails
         {
             Status = statusCode,
-            Title = GetProblemDetailsTitle(result.Error.Type),
-            Detail = result.Error.Message,
-            Type = GetProblemDetailsType(result.Error.Type),
+            Title = GetProblemDetailsTitle(error.Type),
+            Detail = error.Message,
+            Type = GetProblemDetailsType(error.Type),
             Instance = controller.HttpContext.Request.Path
         };
-        problemDetails.Extensions["code"] = result.Error.Code;
+        problemDetails.Extensions["code"] = error.Code;
         problemDetails.Extensions["correlationId"] = PosProblemDetailsFactory.GetCorrelationId(controller.HttpContext);
-        if (result.Error.Errors != null && result.Error.Errors.Values.Count > 0)
+        if (error.Errors != null && error.Errors.Values.Count > 0)
         {
-            problemDetails.Extensions["errors"] = result.Error.Errors.Values.ToDictionary(
+            problemDetails.Extensions["errors"] = error.Errors.Values.ToDictionary(
                 kvp => kvp.Key,
                 kvp => (object?)kvp.Value.ToArray());
         }
