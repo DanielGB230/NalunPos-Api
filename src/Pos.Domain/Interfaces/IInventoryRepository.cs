@@ -21,6 +21,17 @@ public interface IInventoryRepository
         int pageSize,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<(InventoryMovement Movement, Product Product, Warehouse Warehouse)> Items, int TotalCount)>
+        GetDetailedMovementsPagedAsync(
+            Guid? productId,
+            Guid? warehouseId,
+            InventoryMovementType? movementType,
+            DateTime? dateFrom,
+            DateTime? dateTo,
+            int pageNumber,
+            int pageSize,
+            CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Calcula el stock de un producto en un almacén sumando el Kardex.
     /// Usado únicamente para reconciliación (fuente de verdad si StockLevel diverge).

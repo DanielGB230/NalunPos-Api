@@ -46,18 +46,62 @@ public class InventoryRepository : IInventoryRepository
             query = query.Where(m => m.OccurredAtUtc >= dateFrom.Value);
 
         if (dateTo.HasValue)
-            query = query.Where(m => m.OccurredAtUtc <= dateTo.Value);
+            query = query.Where(m => m.OccurredAtUtc < dateTo.Value);
 
         int totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
             .OrderByDescending(m => m.OccurredAtUtc)
-            .ThenByDescending(m => m.CreatedAtUtc)
+            .ThenBy(m => m.Id)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public async Task<(IReadOnlyList<(InventoryMovement Movement, Product Product, Warehouse Warehouse)> Items, int TotalCount)>
+        GetDetailedMovementsPagedAsync(
+            Guid? productId,
+            Guid? warehouseId,
+            InventoryMovementType? movementType,
+            DateTime? dateFrom,
+            DateTime? dateTo,
+            int pageNumber,
+            int pageSize,
+            CancellationToken cancellationToken = default)
+    {
+        var query = from movement in _context.InventoryMovements.AsNoTracking()
+                    join product in _context.Products.AsNoTracking()
+                        on movement.ProductId equals product.Id
+                    join warehouse in _context.Warehouses.AsNoTracking()
+                        on movement.WarehouseId equals warehouse.Id
+                    select new { movement, product, warehouse };
+
+        if (productId.HasValue && productId.Value != Guid.Empty)
+            query = query.Where(item => item.movement.ProductId == productId.Value);
+
+        if (warehouseId.HasValue && warehouseId.Value != Guid.Empty)
+            query = query.Where(item => item.movement.WarehouseId == warehouseId.Value);
+
+        if (movementType.HasValue)
+            query = query.Where(item => item.movement.MovementType == movementType.Value);
+
+        if (dateFrom.HasValue)
+            query = query.Where(item => item.movement.OccurredAtUtc >= dateFrom.Value);
+
+        if (dateTo.HasValue)
+            query = query.Where(item => item.movement.OccurredAtUtc < dateTo.Value);
+
+        int totalCount = await query.CountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(item => item.movement.OccurredAtUtc)
+            .ThenBy(item => item.movement.Id)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (items.Select(item => (item.movement, item.product, item.warehouse)).ToList(), totalCount);
     }
 
     public async Task<decimal> ReconcileStockFromLedgerAsync(

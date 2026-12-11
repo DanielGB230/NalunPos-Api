@@ -29,6 +29,68 @@ public class InventoryController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    [UseCase<GetInventoryStockQuery>]
+    [HttpGet("stock")]
+    [ProducesResponseType(typeof(PagedResult<InventoryStockItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetStock(
+        [FromQuery] GetInventoryStockRequest request,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetInventoryStockQuery(
+            request.WarehouseId,
+            request.SearchTerm,
+            request.LowStockOnly,
+            request.PageNumber,
+            request.PageSize);
+
+        var result = await _dispatcher.SendAsync(query, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    [UseCase<GetInventoryMovementsQuery>]
+    [HttpGet("movements")]
+    [ProducesResponseType(typeof(PagedResult<InventoryMovementItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetMovements(
+        [FromQuery] GetInventoryMovementsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var query = new GetInventoryMovementsQuery(
+            request.ProductId,
+            request.WarehouseId,
+            request.MovementType,
+            request.CreatedFrom,
+            request.CreatedTo,
+            request.PageNumber,
+            request.PageSize);
+
+        var result = await _dispatcher.SendAsync(query, cancellationToken);
+        return this.ToActionResult(result);
+    }
+
+    [UseCase<UpdateStockMinThresholdCommand>]
+    [HttpPatch("stock/{stockLevelId:guid}/min-threshold")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateMinThreshold(
+        Guid stockLevelId,
+        [FromBody] UpdateStockMinThresholdRequest request,
+        CancellationToken cancellationToken)
+    {
+        var command = new UpdateStockMinThresholdCommand(stockLevelId, request.MinStockThreshold);
+        var result = await _dispatcher.SendAsync(command, cancellationToken);
+        return this.ToNoContentResult(result);
+    }
+
     [UseCase<RecordInventoryMovementCommand>]
     [HttpPost("movements")]
     [ProducesResponseType(typeof(InventoryMovementDto), StatusCodes.Status201Created)]

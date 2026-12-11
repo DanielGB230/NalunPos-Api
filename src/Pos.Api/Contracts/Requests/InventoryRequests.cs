@@ -15,6 +15,24 @@ public record GetWarehouseMovementsRequest : PaginationRequest
     public DateTime? EndDate { get; init; }
 }
 
+public record GetInventoryStockRequest : PaginationRequest
+{
+    public Guid? WarehouseId { get; init; }
+    public string? SearchTerm { get; init; }
+    public bool LowStockOnly { get; init; }
+}
+
+public record GetInventoryMovementsRequest : PaginationRequest
+{
+    public Guid? ProductId { get; init; }
+    public Guid? WarehouseId { get; init; }
+    public Pos.Domain.Enums.InventoryMovementType? MovementType { get; init; }
+    public DateTime? CreatedFrom { get; init; }
+    public DateTime? CreatedTo { get; init; }
+}
+
+public record UpdateStockMinThresholdRequest(decimal MinStockThreshold);
+
 public record GetInventoryHistoryRequest : PaginationRequest
 {
     public Guid? ProductId { get; init; }

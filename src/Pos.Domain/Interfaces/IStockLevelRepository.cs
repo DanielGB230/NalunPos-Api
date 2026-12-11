@@ -23,6 +23,19 @@ public interface IStockLevelRepository
         Guid warehouseId,
         CancellationToken cancellationToken = default);
 
+    Task<(IReadOnlyList<(StockLevel StockLevel, Product Product, Warehouse Warehouse)> Items, int TotalCount)>
+        GetDetailedPagedAsync(
+            Guid? warehouseId,
+            string? searchTerm,
+            bool lowStockOnly,
+            int pageNumber,
+            int pageSize,
+            CancellationToken cancellationToken = default);
+
+    Task<StockLevel?> GetByIdAsync(
+        Guid stockLevelId,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Obtiene los niveles de stock por debajo del umbral mínimo configurado.
     /// </summary>

@@ -35,6 +35,16 @@ public sealed class FakeInventoryRepository : IInventoryRepository
         return Task.FromResult<(IReadOnlyList<InventoryMovement>, int)>((items, items.Count));
     }
 
+    public Task<(IReadOnlyList<(InventoryMovement Movement, Product Product, Warehouse Warehouse)> Items, int TotalCount)> GetDetailedMovementsPagedAsync(
+        Guid? productId,
+        Guid? warehouseId,
+        InventoryMovementType? movementType,
+        DateTime? dateFrom,
+        DateTime? dateTo,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task<decimal> ReconcileStockFromLedgerAsync(Guid productId, Guid warehouseId, CancellationToken cancellationToken = default)
     {
         CallCount++;

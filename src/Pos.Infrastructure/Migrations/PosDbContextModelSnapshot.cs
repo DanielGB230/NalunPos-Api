@@ -518,6 +518,10 @@ namespace Pos.Infrastructure.Migrations
 
                     b.HasIndex("ProductId", "WarehouseId");
 
+                    b.HasIndex("TenantId", "OccurredAtUtc", "Id")
+                        .IsDescending(false, true, false)
+                        .HasDatabaseName("IX_InventoryMovements_TenantId_OccurredAtUtc_Id");
+
                     b.ToTable("InventoryMovements", (string)null);
                 });
 

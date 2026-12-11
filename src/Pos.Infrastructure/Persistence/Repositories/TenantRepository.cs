@@ -51,7 +51,7 @@ public class TenantRepository : ITenantRepository
         {
             // LIKE con comodines literales: % y _ se escapan para que la búsqueda no
             // interprete caracteres del usuario como comodines de SQL Server.
-            string pattern = $"%{EscapeLikePattern(filter.SearchTerm.Trim())}%";
+            string pattern = $"%{SqlLikePattern.Escape(filter.SearchTerm.Trim())}%";
             query = query.Where(t =>
                 EF.Functions.Like(t.Name, pattern, "\\") ||
                 EF.Functions.Like(t.TaxId, pattern, "\\"));
@@ -130,16 +130,4 @@ public class TenantRepository : ITenantRepository
                 summary.CreatedThisMonth);
     }
 
-    /// <summary>
-    /// Escapa los caracteres especiales de <c>LIKE</c> de SQL Server usando <c>\</c>
-    /// como carácter de escape: <c>%</c>, <c>_</c> y <c>[</c> se tratan literalmente.
-    /// </summary>
-    private static string EscapeLikePattern(string value)
-    {
-        return value
-            .Replace("\\", "\\\\", StringComparison.Ordinal)
-            .Replace("%", "\\%", StringComparison.Ordinal)
-            .Replace("_", "\\_", StringComparison.Ordinal)
-            .Replace("[", "\\[", StringComparison.Ordinal);
-    }
 }

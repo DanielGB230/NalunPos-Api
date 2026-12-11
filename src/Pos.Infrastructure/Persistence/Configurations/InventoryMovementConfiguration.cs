@@ -50,6 +50,9 @@ public class InventoryMovementConfiguration : IEntityTypeConfiguration<Inventory
         builder.HasIndex(m => new { m.ProductId, m.WarehouseId });
         builder.HasIndex(m => m.MovementType);
         builder.HasIndex(m => m.OccurredAtUtc);
+        builder.HasIndex(m => new { m.TenantId, m.OccurredAtUtc, m.Id })
+            .HasDatabaseName("IX_InventoryMovements_TenantId_OccurredAtUtc_Id")
+            .IsDescending(false, true, false);
 
         builder.HasOne<Product>()
             .WithMany()
