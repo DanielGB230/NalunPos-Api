@@ -9,10 +9,10 @@ public record GetProductsRequest : PaginationRequest
 
 public record CreateProductRequest(
     string Name,
-    string Sku,
     decimal PriceAmount,
     string Currency,
     Guid CategoryId,
+    string? Sku = null,
     string? Description = null,
     string? Barcode = null,
     decimal? CostAmount = null

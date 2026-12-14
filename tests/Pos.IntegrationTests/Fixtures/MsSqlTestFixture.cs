@@ -15,6 +15,7 @@ using Pos.Infrastructure.Multitenancy;
 using Pos.Infrastructure.Persistence.Context;
 using Pos.Infrastructure.Persistence.Interceptors;
 using Pos.Infrastructure.Persistence.Repositories;
+using Pos.Infrastructure.Persistence.Sequences;
 using Pos.IntegrationTests.Support;
 using Xunit;
 
@@ -213,7 +214,10 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
             return new PosDbContext(optionsBuilder.Options, sessionContextInterceptor: sessionContextInterceptor, currentTenantId: tenantContext.TenantId);
         });
 
-        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<PosDbContext>());
+        services.AddScoped<IUnitOfWork>(sp =>
+            new Pos.Infrastructure.Persistence.UnitOfWork(sp.GetRequiredService<PosDbContext>()));
+        services.AddScoped<ITransactionManager, EfTransactionManager>();
+        services.AddScoped<ISkuGenerator, SqlServerSkuGenerator>();
         services.AddScoped<ITenantAdminConcurrencyGuard, Pos.Infrastructure.Persistence.SqlServerTenantAdminConcurrencyGuard>();
 
         services.AddScoped<ITenantRepository, TenantRepository>();

@@ -20,8 +20,8 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
             .Length(2, 150).WithMessage("El nombre debe contener entre 2 y 150 caracteres.");
 
         RuleFor(x => x.Sku)
-            .NotEmpty().WithMessage("El SKU es requerido.")
-            .Length(3, 30).WithMessage("El SKU debe contener entre 3 y 30 caracteres.");
+            .Must(sku => string.IsNullOrWhiteSpace(sku) || sku.Trim().Length is >= 3 and <= 30)
+            .WithMessage("El SKU debe contener entre 3 y 30 caracteres.");
 
         RuleFor(x => x.PriceAmount)
             .GreaterThanOrEqualTo(0).WithMessage("El precio debe ser mayor o igual a 0.");

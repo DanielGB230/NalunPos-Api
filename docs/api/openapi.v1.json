@@ -487,12 +487,14 @@
             ]
           },
           "sku": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "required": [
           "name",
-          "sku",
           "priceAmount",
           "currency",
           "categoryId"

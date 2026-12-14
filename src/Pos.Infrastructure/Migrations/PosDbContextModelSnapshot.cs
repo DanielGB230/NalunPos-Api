@@ -1362,6 +1362,30 @@ namespace Pos.Infrastructure.Migrations
                     b.ToTable("OutboxMessages", (string)null);
                 });
 
+            modelBuilder.Entity("Pos.Infrastructure.Persistence.Sequences.TenantSequence", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<long>("LastValue")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasDefaultValue(new byte[] { 0 });
+
+                    b.HasKey("TenantId", "Name");
+
+                    b.ToTable("TenantSequences", (string)null);
+                });
+
             modelBuilder.Entity("Pos.Domain.Entities.CashRegister", b =>
                 {
                     b.HasOne("Pos.Domain.Entities.Branch", null)

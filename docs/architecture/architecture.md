@@ -206,3 +206,4 @@ Todas las decisiones estructurales están documentadas en `docs/architecture/adr
 
 40. [ADR 0040: Entrega por Vertical Slices](adr/0040-entrega-por-vertical-slices.md) *(cambia el ritmo de entrega, no la arquitectura; guía canónica en `NalunPos-Front/docs/guides/vertical-slice.md`)*
 41. [ADR 0041: Audiencia de Sesión y Cookies de Refresh por Cliente](adr/0041-audiencia-de-sesion-y-cookies-por-cliente.md)
+42. [ADR 0042: SKU autogenerado por tenant](adr/0042-sku-autogenerado-por-tenant.md)

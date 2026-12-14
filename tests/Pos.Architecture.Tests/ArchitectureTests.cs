@@ -353,7 +353,8 @@ public class ArchitectureTests
             "Sales", "PurchaseOrders", "Warehouses", "Containers",
             "StockLevels", "StockAdjustments", "StockTransfers", "Payments",
             "Invoices", "AuditLogs", "Branches", "PosDevices",
-            "SystemNotifications", "OutboxMessages", "AgentActionRecords"
+            "SystemNotifications", "OutboxMessages", "AgentActionRecords",
+            "TenantSequences"
         };
 
         var unhandledTables = new List<string>();

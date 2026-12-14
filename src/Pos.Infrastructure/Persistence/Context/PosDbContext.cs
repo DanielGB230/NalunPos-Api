@@ -6,6 +6,7 @@ using Pos.Domain.Interfaces;
 using Pos.Infrastructure.Multitenancy;
 using Pos.Infrastructure.Persistence.Interceptors;
 using Pos.Infrastructure.Persistence.Outbox;
+using Pos.Infrastructure.Persistence.Sequences;
 
 namespace Pos.Infrastructure.Persistence.Context;
 
@@ -81,6 +82,7 @@ public class PosDbContext : DbContext, IUnitOfWork
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<AgentActionRecord> AgentActionRecords => Set<AgentActionRecord>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<TenantSequence> TenantSequences => Set<TenantSequence>();
 
     // ── Configuración EF Core ─────────────────────────────────────────────────
 

@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Pos.Domain.Exceptions;
 using Pos.Domain.Interfaces;
@@ -24,5 +25,14 @@ public class UnitOfWork : IUnitOfWork
         {
             throw new ConcurrencyException("Conflicto de concurrencia optimista al guardar cambios en la base de datos.", ex);
         }
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+        {
+            throw new UniqueConstraintException(
+                "La operación viola una restricción de unicidad de la base de datos.",
+                ex);
+        }
     }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException exception)
+        => exception.InnerException is SqlException { Number: 2601 or 2627 };
 }

@@ -17,6 +17,7 @@ using Pos.Infrastructure.Persistence.Context;
 using Pos.Infrastructure.Persistence.Interceptors;
 using Pos.Infrastructure.Persistence.Repositories;
 using Pos.Infrastructure.Persistence.Seed;
+using Pos.Infrastructure.Persistence.Sequences;
 
 namespace Pos.Infrastructure;
 
@@ -74,6 +75,8 @@ public static class DependencyInjection
 
         // ── Repositorios y UnitOfWork ─────────────────────────────────────────
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ITransactionManager, EfTransactionManager>();
+        services.AddScoped<ISkuGenerator, SqlServerSkuGenerator>();
         services.AddScoped<ITenantAdminConcurrencyGuard, SqlServerTenantAdminConcurrencyGuard>();
 
         services.AddScoped<ITenantRepository, TenantRepository>();
