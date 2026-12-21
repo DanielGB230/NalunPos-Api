@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pos.Domain.Common;
 using Pos.Domain.Entities;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 using Pos.Domain.ValueObjects;
 using Pos.Infrastructure.Persistence.Context;
 using Pos.IntegrationTests.Fixtures;
@@ -70,7 +71,7 @@ public class TenantIsolationIntegrationTests
         var prodRepo = scopeA.ServiceProvider.GetRequiredService<IProductRepository>();
 
         // Case 1: isActive = null (Fetch ALL items of tenant)
-        var (categoriesNull, _) = await catRepo.GetPagedAsync(1, 100, null, isActive: null);
+        var (categoriesNull, _) = await catRepo.GetPagedAsync(new CategoryListFilter(1, 100, null, IsActive: null));
         var (productsNull, _) = await prodRepo.GetPagedAsync(1, 100, null, null, isActive: null);
 
         _output.WriteLine($"[isActive = null] Categories retrieved: {categoriesNull.Count}, Products retrieved: {productsNull.Count}");
@@ -83,7 +84,7 @@ public class TenantIsolationIntegrationTests
         Assert.All(productsNull, p => Assert.Equal(tenantAId, p.TenantId));
 
         // Case 2: isActive = true (Fetch active items only)
-        var (categoriesTrue, _) = await catRepo.GetPagedAsync(1, 100, null, isActive: true);
+        var (categoriesTrue, _) = await catRepo.GetPagedAsync(new CategoryListFilter(1, 100, null, IsActive: true));
         var (productsTrue, _) = await prodRepo.GetPagedAsync(1, 100, null, null, isActive: true);
 
         Assert.Single(categoriesTrue);
@@ -92,7 +93,7 @@ public class TenantIsolationIntegrationTests
         Assert.All(productsTrue, p => { Assert.Equal(tenantAId, p.TenantId); Assert.True(p.IsActive); });
 
         // Case 3: isActive = false (Fetch inactive items only)
-        var (categoriesFalse, _) = await catRepo.GetPagedAsync(1, 100, null, isActive: false);
+        var (categoriesFalse, _) = await catRepo.GetPagedAsync(new CategoryListFilter(1, 100, null, IsActive: false));
         var (productsFalse, _) = await prodRepo.GetPagedAsync(1, 100, null, null, isActive: false);
 
         Assert.Single(categoriesFalse);
@@ -369,7 +370,7 @@ public class DummyTenantIntegrationEventHandler : Pos.Application.Common.Interfa
         LastResolvedTenantId = _tenantContext.TenantId;
         LastResolvedIsSuperAdmin = _tenantContext.IsSuperAdmin;
         HitCount++; // Increment immediately to prove it was invoked
-        var (cats, _) = await _categoryRepository.GetPagedAsync(1, 10, null, null, cancellationToken);
+        var (cats, _) = await _categoryRepository.GetPagedAsync(new CategoryListFilter(1, 10), cancellationToken);
     }
 
     public static void Reset()

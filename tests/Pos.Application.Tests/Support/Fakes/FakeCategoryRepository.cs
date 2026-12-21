@@ -2,6 +2,7 @@ namespace Pos.Application.Tests.Support.Fakes;
 
 using Pos.Domain.Entities;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 
 public sealed class FakeCategoryRepository : ICategoryRepository
 {
@@ -14,5 +15,10 @@ public sealed class FakeCategoryRepository : ICategoryRepository
     public Task AddAsync(Category category, CancellationToken cancellationToken = default) { Categories.Add(category); return Task.CompletedTask; }
     public void Update(Category category) { }
     public void Delete(Category category) => Categories.Remove(category);
-    public Task<(IReadOnlyList<Category> Items, int TotalCount)> GetPagedAsync(int pageNumber, int pageSize, string? searchTerm, bool? isActive = null, CancellationToken cancellationToken = default) => Task.FromResult<(IReadOnlyList<Category>, int)>((Categories, Categories.Count));
+    public Task<(IReadOnlyList<Category> Items, int TotalCount)> GetPagedAsync(CategoryListFilter filter, CancellationToken cancellationToken = default) => Task.FromResult<(IReadOnlyList<Category>, int)>((Categories, Categories.Count));
+    public Task<CategorySummary> GetSummaryAsync(DateTime monthStartUtc, DateTime nextMonthStartUtc, CancellationToken cancellationToken = default) => Task.FromResult(new CategorySummary(
+        Categories.Count,
+        Categories.Count(c => c.IsActive),
+        Categories.Count(c => !c.IsActive),
+        Categories.Count(c => c.CreatedAtUtc >= monthStartUtc && c.CreatedAtUtc < nextMonthStartUtc)));
 }

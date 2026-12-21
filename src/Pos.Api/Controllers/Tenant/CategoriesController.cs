@@ -29,9 +29,21 @@ public class CategoriesController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    /// <summary>
+    /// Obtiene la lista paginada de Categorías del tenant actual.
+    /// </summary>
+    /// <remarks>
+    /// Paginación validada explícitamente: pageNumber &gt;= 1 y pageSize entre 1 y 100; fuera de rango
+    /// devuelve 400 con code estable. El rango de fechas es [createdFrom, createdTo): createdFrom es
+    /// inclusivo y createdTo es EXCLUSIVO, ambos en UTC. El filtro de estado se aplica en el servidor
+    /// y el orden siempre desempata por Id para que la paginación sea estable.
+    /// </remarks>
+    /// <param name="request">Filtros de paginación, búsqueda, estado y rango de creación</param>
+    /// <param name="cancellationToken">Token de cancelación</param>
     [UseCase<GetCategoriesQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<CategoryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<PagedResult<CategoryDto>>> GetCategories(
@@ -42,9 +54,31 @@ public class CategoriesController : ControllerBase
             request.PageNumber,
             request.PageSize,
             request.SearchTerm,
-            request.IsActive);
+            request.IsActive,
+            request.CreatedFrom,
+            request.CreatedTo);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Obtiene los contadores agregados de Categorías del tenant actual.
+    /// </summary>
+    /// <remarks>
+    /// Una sola consulta agrupada: total, activas, inactivas y creadas en el mes UTC en curso.
+    /// Mismo permiso de lectura que el listado. Sin caché.
+    /// </remarks>
+    /// <param name="cancellationToken">Token de cancelación</param>
+    [UseCase<GetCategoriesSummaryQuery>]
+    [HttpGet("summary")]
+    [ProducesResponseType(typeof(CategorySummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<CategorySummaryDto>> GetCategoriesSummary(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _dispatcher.SendAsync(new GetCategoriesSummaryQuery(), cancellationToken);
         return Ok(result);
     }
 
