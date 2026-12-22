@@ -28,6 +28,7 @@ public class UtcDateTimePersistenceTests : IClassFixture<SqlServerPersistenceTes
         Tenant tenant = Tenant.Create(
             $"UtcKind_{Guid.NewGuid():N}",
             Guid.NewGuid().ToString("N")[..12].ToUpperInvariant(),
+            "USD",
             TimeProvider.System);
 
         await using (PosDbContext writeContext = _database.CreateContext())

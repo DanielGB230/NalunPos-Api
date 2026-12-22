@@ -117,7 +117,7 @@ public class OpenApiContractSnapshotTests : IClassFixture<OpenApiTestWebApplicat
         using (var scope = standardFactory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PosDbContext>();
-            var tenant = Tenant.Create("Empresa OpenApi Test", "TAX-OPENAPI-TEST", TimeProvider.System);
+            var tenant = Tenant.Create("Empresa OpenApi Test", "TAX-OPENAPI-TEST", "USD", TimeProvider.System);
             tenant.Activate(TimeProvider.System);
             db.Tenants.Add(tenant);
             await db.SaveChangesAsync();
@@ -140,7 +140,7 @@ public class OpenApiContractSnapshotTests : IClassFixture<OpenApiTestWebApplicat
         using (var scope = prodFactory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<PosDbContext>();
-            var tenant = Tenant.Create("Empresa OpenApi Prod", "TAX-OPENAPI-PROD", TimeProvider.System);
+            var tenant = Tenant.Create("Empresa OpenApi Prod", "TAX-OPENAPI-PROD", "USD", TimeProvider.System);
             tenant.Activate(TimeProvider.System);
             db.Tenants.Add(tenant);
             await db.SaveChangesAsync();

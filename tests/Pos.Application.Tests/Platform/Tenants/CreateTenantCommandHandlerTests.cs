@@ -44,6 +44,7 @@ public class CreateTenantCommandHandlerTests
         var command = new CreateTenantCommand(
             "Empresa POS Demo S.A.C.",
             "20601234567",
+            "USD",
             "admin@demopos.com",
             "Password123!");
 
@@ -72,12 +73,13 @@ public class CreateTenantCommandHandlerTests
     public async Task HandleAsync_WithDuplicateDocumentNumber_ShouldReturnConflictError()
     {
         // Arrange
-        var existingTenant = Tenant.Create("Empresa Existente", "20601234567", TimeProvider.System);
+        var existingTenant = Tenant.Create("Empresa Existente", "20601234567", "USD", TimeProvider.System);
         _tenantRepository.Tenants.Add(existingTenant);
 
         var command = new CreateTenantCommand(
             "Nueva Empresa S.A.",
             "20601234567",
+            "USD",
             "admin@nuevaempresa.com",
             "Password123!");
 
@@ -95,13 +97,14 @@ public class CreateTenantCommandHandlerTests
     public async Task HandleAsync_WithDuplicateAdminEmail_ShouldReturnConflictError()
     {
         // Arrange
-        var existingTenant = Tenant.Create("Tenant 1", "20609999999", TimeProvider.System);
+        var existingTenant = Tenant.Create("Tenant 1", "20609999999", "USD", TimeProvider.System);
         var existingUser = User.Create(new Email("admin@demopos.com"), new PasswordHash("HASH"), Guid.NewGuid(), existingTenant.Id, firstName: "Admin", lastName: "Tenant", TimeProvider.System);
         _userRepository.Users.Add(existingUser);
 
         var command = new CreateTenantCommand(
             "Empresa POS Demo 2",
             "20601234567",
+            "USD",
             "admin@demopos.com",
             "Password123!");
 
@@ -122,6 +125,7 @@ public class CreateTenantCommandHandlerTests
         var command = new CreateTenantCommand(
             "   ",
             "20601234567",
+            "USD",
             "admin@demopos.com",
             "Password123!");
 
@@ -142,6 +146,7 @@ public class CreateTenantCommandHandlerTests
         var command = new CreateTenantCommand(
             "Comercial Andina S.A.C.",
             "20551234561",
+            "USD",
             "gerencia@comercialandina.com",
             "Password123!");
 

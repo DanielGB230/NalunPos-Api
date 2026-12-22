@@ -14,6 +14,12 @@ namespace Pos.Domain.Entities;
 public class Tenant : AggregateRoot<Guid>
 {
     public string Name { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Moneda base del tenant (ISO 4217, 3 letras mayúsculas). Se fija al aprovisionar y es inmutable.
+    /// </summary>
+    public string BaseCurrency { get; private set; } = string.Empty;
+
     public CompanyTaxId TaxId { get; private set; } = null!;
     public TenantStatus Status { get; private set; } = TenantStatus.PendingProvisioning;
     public DateTime CreatedAtUtc { get; private set; }
@@ -23,10 +29,11 @@ public class Tenant : AggregateRoot<Guid>
     {
     }
 
-    private Tenant(Guid id, string name, CompanyTaxId taxId, TimeProvider timeProvider) : base(id)
+    private Tenant(Guid id, string name, CompanyTaxId taxId, string baseCurrency, TimeProvider timeProvider) : base(id)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
         SetName(name);
+        SetBaseCurrency(baseCurrency);
         TaxId = taxId ?? throw new DomainException("El identificador fiscal (TaxId) es requerido.");
         Status = TenantStatus.PendingProvisioning;
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
@@ -35,14 +42,14 @@ public class Tenant : AggregateRoot<Guid>
         RaiseDomainEvent(new TenantCreatedDomainEvent(Id, Name, TaxId.Value, CreatedAtUtc));
     }
 
-    public static Tenant Create(string name, CompanyTaxId taxId, TimeProvider timeProvider)
+    public static Tenant Create(string name, CompanyTaxId taxId, string baseCurrency, TimeProvider timeProvider)
     {
-        return new Tenant(Guid.CreateVersion7(), name, taxId, timeProvider);
+        return new Tenant(Guid.CreateVersion7(), name, taxId, baseCurrency, timeProvider);
     }
 
-    public static Tenant Create(string name, string taxId, TimeProvider timeProvider)
+    public static Tenant Create(string name, string taxId, string baseCurrency, TimeProvider timeProvider)
     {
-        return Create(name, new CompanyTaxId(taxId), timeProvider);
+        return Create(name, new CompanyTaxId(taxId), baseCurrency, timeProvider);
     }
 
     public Result Activate(TimeProvider timeProvider)
@@ -97,5 +104,20 @@ public class Tenant : AggregateRoot<Guid>
             throw new DomainException("El nombre del tenant es requerido.");
         }
         Name = name.Trim();
+    }
+
+    private void SetBaseCurrency(string baseCurrency)
+    {
+        if (string.IsNullOrWhiteSpace(baseCurrency))
+        {
+            throw new DomainException("La moneda base del tenant es requerida.");
+        }
+
+        if (!Iso4217Currencies.IsValid(baseCurrency))
+        {
+            throw new DomainException("La moneda base del tenant debe ser un código ISO 4217 de 3 letras mayúsculas.");
+        }
+
+        BaseCurrency = baseCurrency;
     }
 }

@@ -198,7 +198,7 @@ public class AuthLoginSqlServerIntegrationTests : IAsyncLifetime
         using var superAdminClient = CreateClient(saPayload.Token);
         var createTenantResp = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest($"Empresa SQL {unique}", $"TAX-{unique}", tenantAdminEmail, tenantPassword));
+            new CreateTenantRequest($"Empresa SQL {unique}", $"TAX-{unique}", "USD", tenantAdminEmail, tenantPassword));
 
         Assert.Equal(HttpStatusCode.Created, createTenantResp.StatusCode);
         Guid createdTenantId = await createTenantResp.Content.ReadFromJsonAsync<Guid>();
@@ -378,7 +378,7 @@ public class AuthLoginSqlServerIntegrationTests : IAsyncLifetime
         using var superAdminClient = CreateClient(saPayload.Token);
         var createTenantResp = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest($"Tenant API {unique}", $"TAX-API-{unique}", adminEmail, password));
+            new CreateTenantRequest($"Tenant API {unique}", $"TAX-API-{unique}", "USD", adminEmail, password));
 
         Assert.Equal(HttpStatusCode.Created, createTenantResp.StatusCode);
         Guid tenantId = await createTenantResp.Content.ReadFromJsonAsync<Guid>();
@@ -442,6 +442,7 @@ public class AuthLoginSqlServerIntegrationTests : IAsyncLifetime
             var tenantA = Pos.Domain.Entities.Tenant.Create(
                 $"Tenant A {Guid.NewGuid().ToString()[..8]}",
                 $"TAX-A-{Guid.NewGuid().ToString()[..8]}",
+                "USD",
                 TimeProvider.System);
             tenantA.Activate(TimeProvider.System);
             dbA.Tenants.Add(tenantA);
@@ -511,13 +512,13 @@ public class AuthLoginSqlServerIntegrationTests : IAsyncLifetime
         using var superAdminClient = CreateClient(saPayload.Token);
         var createAResp = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest($"Seq Tenant A {unique}", $"TAX-SA-{unique}", emailA, password));
+            new CreateTenantRequest($"Seq Tenant A {unique}", $"TAX-SA-{unique}", "USD", emailA, password));
         Assert.Equal(HttpStatusCode.Created, createAResp.StatusCode);
         Guid tenantAId = await createAResp.Content.ReadFromJsonAsync<Guid>();
 
         var createBResp = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest($"Seq Tenant B {unique}", $"TAX-SB-{unique}", emailB, password));
+            new CreateTenantRequest($"Seq Tenant B {unique}", $"TAX-SB-{unique}", "USD", emailB, password));
         Assert.Equal(HttpStatusCode.Created, createBResp.StatusCode);
         Guid tenantBId = await createBResp.Content.ReadFromJsonAsync<Guid>();
         Assert.NotEqual(tenantAId, tenantBId);
@@ -607,7 +608,7 @@ public class AuthLoginSqlServerIntegrationTests : IAsyncLifetime
 
         await using (var db = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true))
         {
-            var tenant = Tenant.Create($"Empresa Rehash {unique}", $"TAX-RH-{unique}", TimeProvider.System);
+            var tenant = Tenant.Create($"Empresa Rehash {unique}", $"TAX-RH-{unique}", "USD", TimeProvider.System);
             var activation = tenant.Activate(TimeProvider.System);
             Assert.True(activation.IsSuccess);
             db.Tenants.Add(tenant);

@@ -324,7 +324,7 @@ public class UserStatusSessionRevocationSqlServerIntegrationTests : IAsyncLifeti
         using var superAdminClient = CreateClient(superAdminLogin.Token);
         var createResponse = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest($"Empresa Status {unique}", $"TAX-STATUS-{unique}", adminEmail, TenantUserPassword));
+            new CreateTenantRequest($"Empresa Status {unique}", $"TAX-STATUS-{unique}", "USD", adminEmail, TenantUserPassword));
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         Guid tenantId = await createResponse.Content.ReadFromJsonAsync<Guid>();
 

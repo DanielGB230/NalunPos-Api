@@ -225,6 +225,7 @@ public class AuthenticationEndpointTests : IClassFixture<CustomWebApplicationFac
         var tenant = Pos.Domain.Entities.Tenant.Create(
             $"Tenant Test {Guid.NewGuid().ToString()[..8]}",
             $"TAX-{Guid.NewGuid().ToString()[..8]}",
+            "USD",
             TimeProvider.System);
         tenant.Activate(TimeProvider.System);
         db.Tenants.Add(tenant);

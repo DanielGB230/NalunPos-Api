@@ -164,7 +164,10 @@ builder.Services.AddControllers(options =>
 
             string? tenantFilterCode = TenantListModelStateCodes.Resolve(
                 context.ActionDescriptor,
-                context.ModelState);
+                context.ModelState)
+                ?? TenantProvisioningModelStateCodes.Resolve(
+                    context.ActionDescriptor,
+                    context.ModelState);
             if (tenantFilterCode is not null)
             {
                 problemDetails.Extensions["code"] = tenantFilterCode;

@@ -164,7 +164,7 @@ public class PlatformTenantProvisioningIntegrationTests : IAsyncLifetime
         string adminEmail = $"admin_{suffix}@tenantcorp.com";
         string adminPassword = "InitialTenantPass2026!Secured";
 
-        var createReq = new CreateTenantRequest(name, docNumber, adminEmail, adminPassword);
+        var createReq = new CreateTenantRequest(name, docNumber, "USD", adminEmail, adminPassword);
         var response = await client.PostAsJsonAsync("/api/v1/platform/tenants", createReq);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -299,6 +299,7 @@ public class PlatformTenantProvisioningIntegrationTests : IAsyncLifetime
         var createForbiddenReq = new CreateTenantRequest(
             "EmpresaIntrusa",
             "20999888777",
+            "USD",
             "intruder@corp.com",
             "IntruderPass2026!");
         var postResponse = await platformClient.PostAsJsonAsync("/api/v1/platform/tenants", createForbiddenReq);

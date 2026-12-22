@@ -21,8 +21,8 @@ public class GetTenantsQueryHandlerTests
     public async Task HandleAsync_ShouldReturnPagedTenants()
     {
         // Arrange
-        _tenantRepository.Tenants.Add(Tenant.Create("Tenant Alpha S.A.", "20100000001", TimeProvider.System));
-        _tenantRepository.Tenants.Add(Tenant.Create("Tenant Beta EIRL", "20100000002", TimeProvider.System));
+        _tenantRepository.Tenants.Add(Tenant.Create("Tenant Alpha S.A.", "20100000001", "USD", TimeProvider.System));
+        _tenantRepository.Tenants.Add(Tenant.Create("Tenant Beta EIRL", "20100000002", "USD", TimeProvider.System));
 
         var query = new GetTenantsQuery(1, 10, null);
 

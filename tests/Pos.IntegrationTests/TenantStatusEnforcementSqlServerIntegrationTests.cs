@@ -177,6 +177,7 @@ public class TenantStatusEnforcementSqlServerIntegrationTests : IAsyncLifetime
             new CreateTenantRequest(
                 $"Empresa Enforcement {suffix}",
                 $"TAX-ENF-{suffix}",
+                "USD",
                 adminEmail,
                 adminPassword));
 

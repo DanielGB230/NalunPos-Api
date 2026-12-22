@@ -32,6 +32,7 @@ public class ActivateTenantCommandHandlerTests
         var tenant = Tenant.Create(
             $"Empresa {Guid.NewGuid():N}",
             $"T{Guid.NewGuid():N}"[..12],
+            "USD",
             _timeProvider);
 
         if (status is TenantStatus.Active or TenantStatus.Suspended)

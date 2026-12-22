@@ -297,6 +297,7 @@ public class AuthAudienceSqlServerIntegrationTests : IAsyncLifetime, IDisposable
             body: new CreateTenantRequest(
                 $"Empresa Audience {unique}",
                 $"TAX-AUDIENCE-{unique}",
+                "USD",
                 adminEmail,
                 TenantPassword),
             bearerToken: superAdminAccessToken);

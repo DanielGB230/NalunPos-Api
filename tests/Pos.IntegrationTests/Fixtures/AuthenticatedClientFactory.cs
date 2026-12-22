@@ -121,6 +121,7 @@ public static class AuthenticatedClientFactory
         var tenant = Tenant.Create(
             $"Tenant Test {uniqueSuffix}",
             $"TAX-{uniqueSuffix}",
+            "USD",
             TimeProvider.System);
         tenant.Activate(TimeProvider.System);
         db.Tenants.Add(tenant);

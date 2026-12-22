@@ -255,6 +255,7 @@ public class TenantListFilteringSliceIntegrationTests
             new CreateTenantRequest(
                 $"Empresa T2B Seguridad {suffix}",
                 NewTaxId(),
+                "USD",
                 adminEmail,
                 adminPassword));
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
@@ -366,6 +367,7 @@ public class TenantListFilteringSliceIntegrationTests
             new CreateTenantRequest(
                 name,
                 taxId,
+                "USD",
                 $"t2b_{label}_{suffix}@tenant.test",
                 "SliceT2BPass2026!Secure"));
 

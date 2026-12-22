@@ -27,6 +27,11 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .IsRequired()
             .HasMaxLength(50);
 
+        builder.Property(t => t.BaseCurrency)
+            .IsRequired()
+            .HasMaxLength(3)
+            .IsFixedLength();
+
         builder.Property(t => t.Status)
             .IsRequired()
             .HasConversion<string>()

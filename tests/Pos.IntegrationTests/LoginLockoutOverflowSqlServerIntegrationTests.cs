@@ -182,7 +182,7 @@ public class LoginLockoutOverflowSqlServerIntegrationTests : IAsyncLifetime
 
         await using var db = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true);
 
-        var tenant = Tenant.Create($"Empresa {prefix} {unique}", $"TAX-{unique}", TimeProvider.System);
+        var tenant = Tenant.Create($"Empresa {prefix} {unique}", $"TAX-{unique}", "USD", TimeProvider.System);
         var activation = tenant.Activate(TimeProvider.System);
         Assert.True(activation.IsSuccess);
         db.Tenants.Add(tenant);

@@ -13,5 +13,6 @@ namespace Pos.Application.Platform.Tenants.Commands.CreateTenant;
 public record CreateTenantCommand(
     string Name,
     string DocumentNumber,
+    string BaseCurrency,
     string AdminEmail,
     string AdminPassword) : ICommand<Result<Guid>>;

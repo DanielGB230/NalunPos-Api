@@ -53,7 +53,7 @@ public class TenantFullE2EIntegrationTests
         string adminPassword = "Password123!";
 
         // 2. Act: SuperAdmin Creates Tenant via CreateTenantCommand
-        var createCommand = new CreateTenantCommand(companyName, taxId, adminEmail, adminPassword);
+        var createCommand = new CreateTenantCommand(companyName, taxId, "USD", adminEmail, adminPassword);
         var createResult = await dispatcher.SendAsync(createCommand);
 
         // Assert Step 1: Creation Success
@@ -111,6 +111,7 @@ public class TenantFullE2EIntegrationTests
         var createCommand = new CreateTenantCommand(
             $"Aprovisionada {unique} S.A.C.",
             taxId,
+            "USD",
             adminEmail,
             "Password123!");
 

@@ -234,7 +234,7 @@ public class AuthRefreshTokenSqlServerIntegrationTests : IAsyncLifetime
         using var superAdminClient = CreateClient(superAdminToken);
         var createResponse = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest($"Empresa Refresh {unique}", $"TAX-REFRESH-{unique}", adminEmail, adminPassword));
+            new CreateTenantRequest($"Empresa Refresh {unique}", $"TAX-REFRESH-{unique}", "USD", adminEmail, adminPassword));
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         Guid tenantId = await createResponse.Content.ReadFromJsonAsync<Guid>();
 

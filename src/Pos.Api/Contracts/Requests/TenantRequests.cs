@@ -30,6 +30,7 @@ public record GetTenantsRequest : PaginationRequest
 public record CreateTenantRequest(
     string Name,
     string DocumentNumber,
+    string BaseCurrency,
     string AdminEmail,
     string AdminPassword
 );

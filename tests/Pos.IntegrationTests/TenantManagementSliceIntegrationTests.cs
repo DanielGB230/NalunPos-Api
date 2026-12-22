@@ -60,7 +60,7 @@ public class TenantManagementSliceIntegrationTests
         // 1. Crear tenant
         var createResponse = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest(originalName, originalTaxId, adminEmail, adminPassword));
+            new CreateTenantRequest(originalName, originalTaxId, "USD", adminEmail, adminPassword));
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         Guid tenantId = await createResponse.Content.ReadFromJsonAsync<Guid>(s_jsonOptions);
         Assert.NotEqual(Guid.Empty, tenantId);
@@ -257,6 +257,7 @@ public class TenantManagementSliceIntegrationTests
             new CreateTenantRequest(
                 name,
                 $"20{Random.Shared.Next(100000000, 999999999)}",
+                "USD",
                 $"borde_{label}_{suffix}@tenant.test",
                 "BoundaryPass2026!Secure"));
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
@@ -353,7 +354,7 @@ public class TenantManagementSliceIntegrationTests
 
         var createResponse = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest(name, $"TAX-ISO-{suffixLabel}-{suffix}", adminEmail, adminPassword));
+            new CreateTenantRequest(name, $"TAX-ISO-{suffixLabel}-{suffix}", "USD", adminEmail, adminPassword));
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         Guid tenantId = await createResponse.Content.ReadFromJsonAsync<Guid>(s_jsonOptions);
 

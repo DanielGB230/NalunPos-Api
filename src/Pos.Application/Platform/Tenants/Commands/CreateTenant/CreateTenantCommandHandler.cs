@@ -71,7 +71,7 @@ public class CreateTenantCommandHandler : ICommandHandler<CreateTenantCommand, R
         List<Role> systemRoles;
         try
         {
-            tenant = Tenant.Create(command.Name, command.DocumentNumber, _timeProvider);
+            tenant = Tenant.Create(command.Name, command.DocumentNumber, command.BaseCurrency, _timeProvider);
             string passwordHash = _passwordHasher.HashPassword(command.AdminPassword);
 
             systemRoles = DefaultTenantRoleCatalog.All

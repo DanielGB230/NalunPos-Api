@@ -139,6 +139,7 @@ public class TenantRequirementIntegrationTests
         var command = new Pos.Application.Platform.Tenants.Commands.CreateTenant.CreateTenantCommand(
             Name: $"Tenant Audit Test {uniqueSuffix}",
             DocumentNumber: $"209{DateTime.UtcNow:HHmmssff}",
+            BaseCurrency: "USD",
             AdminEmail: $"admin_audit_{uniqueSuffix}@enterprise.test",
             AdminPassword: "Password123!");
 
@@ -170,6 +171,7 @@ public class TenantRequirementIntegrationTests
             var tenant = Tenant.Create(
                 $"Tenant Corp {validTenantId.ToString()[..8]}",
                 $"208{DateTime.UtcNow:HHmmssff}",
+                "USD",
                 TimeProvider.System);
             typeof(Tenant).GetProperty("Id")!.SetValue(tenant, validTenantId);
 

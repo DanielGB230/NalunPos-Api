@@ -20,6 +20,7 @@ public class CreateTenantCommandValidatorTests
         var command = new CreateTenantCommand(
             "Empresa Test",
             "20601234567",
+            "USD",
             "admin@test.com",
             password);
 
@@ -38,6 +39,7 @@ public class CreateTenantCommandValidatorTests
         var command = new CreateTenantCommand(
             "Empresa Test",
             "20601234567",
+            "USD",
             "admin@test.com",
             "TenantAdmin2026!");
 

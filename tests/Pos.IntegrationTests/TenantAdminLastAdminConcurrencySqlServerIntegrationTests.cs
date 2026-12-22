@@ -126,7 +126,7 @@ public class TenantAdminLastAdminConcurrencySqlServerIntegrationTests
 
         await using (var db = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true))
         {
-            var tenant = Tenant.Create($"Empresa LastAdmin {unique}", $"TAX-LA-{unique}", TimeProvider.System);
+            var tenant = Tenant.Create($"Empresa LastAdmin {unique}", $"TAX-LA-{unique}", "USD", TimeProvider.System);
             Result activation = tenant.Activate(TimeProvider.System);
             Assert.True(activation.IsSuccess);
 

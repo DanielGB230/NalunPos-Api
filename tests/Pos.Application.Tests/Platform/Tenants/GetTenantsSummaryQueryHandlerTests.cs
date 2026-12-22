@@ -57,7 +57,7 @@ public class GetTenantsSummaryQueryHandlerTests
 
     private static Tenant CreateTenant(string name, string taxId, DateTime createdAtUtc)
     {
-        return Tenant.Create(name, taxId, new FixedTimeProvider(createdAtUtc));
+        return Tenant.Create(name, taxId, "USD", new FixedTimeProvider(createdAtUtc));
     }
 
     private sealed class FixedTimeProvider : TimeProvider

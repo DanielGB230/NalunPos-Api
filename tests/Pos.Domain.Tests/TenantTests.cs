@@ -19,7 +19,7 @@ public class TenantTests
         string taxId = "20123456789";
 
         // Act
-        var tenant = Tenant.Create(name, taxId, _timeProvider);
+        var tenant = Tenant.Create(name, taxId, "USD", _timeProvider);
 
         // Assert
         Assert.NotEqual(Guid.Empty, tenant.Id);
@@ -34,7 +34,7 @@ public class TenantTests
     public void Activate_WhenPendingProvisioning_ShouldChangeStatusAndEmitTenantStatusChangedDomainEvent()
     {
         // Arrange
-        var tenant = Tenant.Create("Supermercado Central", "20987654321", _timeProvider);
+        var tenant = Tenant.Create("Supermercado Central", "20987654321", "USD", _timeProvider);
         tenant.ClearDomainEvents();
         var oldStatus = tenant.Status; // PendingProvisioning
 
@@ -58,7 +58,7 @@ public class TenantTests
     public void Activate_WhenSuspended_ShouldReactivateAndEmitTenantStatusChangedDomainEvent()
     {
         // Arrange
-        var tenant = Tenant.Create("Supermercado Central", "20987654321", _timeProvider);
+        var tenant = Tenant.Create("Supermercado Central", "20987654321", "USD", _timeProvider);
         tenant.Activate(_timeProvider);
         tenant.Suspend(_timeProvider);
         tenant.ClearDomainEvents();
@@ -81,7 +81,7 @@ public class TenantTests
     public void Activate_WhenAlreadyActive_ShouldReturnConflictAndNotEmitEvent()
     {
         // Arrange
-        var tenant = Tenant.Create("Supermercado Central", "20987654321", _timeProvider);
+        var tenant = Tenant.Create("Supermercado Central", "20987654321", "USD", _timeProvider);
         tenant.Activate(_timeProvider);
         tenant.ClearDomainEvents();
 
@@ -100,7 +100,7 @@ public class TenantTests
     public void Suspend_WhenActive_ShouldChangeStatusAndEmitTenantStatusChangedDomainEvent()
     {
         // Arrange
-        var tenant = Tenant.Create("Supermercado Central", "20987654321", _timeProvider);
+        var tenant = Tenant.Create("Supermercado Central", "20987654321", "USD", _timeProvider);
         tenant.Activate(_timeProvider);
         tenant.ClearDomainEvents();
         var oldStatus = tenant.Status; // Active
@@ -125,7 +125,7 @@ public class TenantTests
     public void Suspend_WhenPendingProvisioning_ShouldReturnInvalidTransitionConflictAndNotEmitEvent()
     {
         // Arrange
-        var tenant = Tenant.Create("Supermercado Central", "20987654321", _timeProvider);
+        var tenant = Tenant.Create("Supermercado Central", "20987654321", "USD", _timeProvider);
         tenant.ClearDomainEvents();
 
         // Act
@@ -144,7 +144,7 @@ public class TenantTests
     public void Suspend_WhenAlreadySuspended_ShouldReturnConflictAndNotEmitEvent()
     {
         // Arrange
-        var tenant = Tenant.Create("Supermercado Central", "20987654321", _timeProvider);
+        var tenant = Tenant.Create("Supermercado Central", "20987654321", "USD", _timeProvider);
         tenant.Activate(_timeProvider);
         tenant.Suspend(_timeProvider);
         tenant.ClearDomainEvents();
@@ -163,7 +163,7 @@ public class TenantTests
     [Fact]
     public void CreateTenantWithEmptyNameShouldThrowDomainException()
     {
-        Assert.Throws<DomainException>(() => Tenant.Create("", "20123456789", _timeProvider));
+        Assert.Throws<DomainException>(() => Tenant.Create("", "20123456789", "USD", _timeProvider));
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class TenantTests
         var timeProvider = new Common.FakeTimeProvider(createdTime);
 
         // Act - Create
-        var tenant = Tenant.Create("Retail Global SAC", "20112233445", timeProvider);
+        var tenant = Tenant.Create("Retail Global SAC", "20112233445", "USD", timeProvider);
 
         // Assert - Create
         Assert.Equal(createdTime.UtcDateTime, tenant.CreatedAtUtc);

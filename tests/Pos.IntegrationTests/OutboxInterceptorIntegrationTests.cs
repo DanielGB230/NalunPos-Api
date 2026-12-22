@@ -250,8 +250,8 @@ public class OutboxInterceptorIntegrationTests
     public async Task SuperAdminContext_ActivatingAndSuspendingTenants_ShouldGenerateOutboxMessagesWithRespectiveTenantIds()
     {
         // 1. Arrange
-        var tenant1 = Tenant.Create("Tenant 1", "TAX1", TimeProvider.System);
-        var tenant2 = Tenant.Create("Tenant 2", "TAX2", TimeProvider.System);
+        var tenant1 = Tenant.Create("Tenant 1", "TAX1", "USD", TimeProvider.System);
+        var tenant2 = Tenant.Create("Tenant 2", "TAX2", "USD", TimeProvider.System);
         tenant2.Activate(TimeProvider.System); // For suspending later
         tenant1.ClearDomainEvents();
         tenant2.ClearDomainEvents();
@@ -307,7 +307,7 @@ public class OutboxInterceptorIntegrationTests
     {
         // 1. Arrange
         Guid wrongContextTenantId = Guid.NewGuid();
-        var targetTenant = Tenant.Create("Target Tenant", "TAX-TARGET", TimeProvider.System);
+        var targetTenant = Tenant.Create("Target Tenant", "TAX-TARGET", "USD", TimeProvider.System);
         targetTenant.ClearDomainEvents();
 
         using (var dbSetup = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true))

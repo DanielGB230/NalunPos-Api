@@ -891,6 +891,9 @@
           "adminPassword": {
             "type": "string"
           },
+          "baseCurrency": {
+            "type": "string"
+          },
           "documentNumber": {
             "type": "string"
           },
@@ -901,6 +904,7 @@
         "required": [
           "name",
           "documentNumber",
+          "baseCurrency",
           "adminEmail",
           "adminPassword"
         ],
@@ -3606,6 +3610,17 @@
           "CreatedAsc",
           "NameAsc"
         ]
+      },
+      "TenantSettingsDto": {
+        "properties": {
+          "baseCurrency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseCurrency"
+        ],
+        "type": "object"
       },
       "TenantStatus": {
         "enum": [
@@ -12565,6 +12580,45 @@
         ]
       }
     },
+    "/api/v1/tenant-settings": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSettingsDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "TenantSettings"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "parameters": [
@@ -13803,6 +13857,9 @@
     },
     {
       "name": "Suppliers"
+    },
+    {
+      "name": "TenantSettings"
     },
     {
       "name": "Users"

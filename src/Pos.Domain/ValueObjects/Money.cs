@@ -24,13 +24,13 @@ public class Money : ValueObject
             throw new InvalidMoneyException("El monto no puede ser negativo.");
         }
 
-        if (string.IsNullOrWhiteSpace(currency) || currency.Length != 3)
+        if (!Iso4217Currencies.TryNormalize(currency, out string normalizedCurrency))
         {
-            throw new InvalidMoneyException("La divisa debe ser un código ISO de 3 caracteres (ej: USD, PEN).");
+            throw new InvalidMoneyException("La divisa debe ser un código ISO 4217 válido de 3 caracteres (ej: USD, PEN).");
         }
 
         Amount = decimal.Round(amount, 4);
-        Currency = currency.ToUpperInvariant();
+        Currency = normalizedCurrency;
     }
 
     public static Money Create(decimal amount, string currency = "USD")

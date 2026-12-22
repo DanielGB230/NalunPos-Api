@@ -36,7 +36,8 @@ public class AuthorizationGovernanceTests
     {
         "Pos.Application.Authentication.Queries.GetCurrentUser.GetCurrentUserQuery",
         "Pos.Application.Notifications.Queries.GetUserNotificationsQuery",
-        "Pos.Application.Notifications.Commands.MarkNotificationAsReadCommand"
+        "Pos.Application.Notifications.Commands.MarkNotificationAsReadCommand",
+        "Pos.Application.TenantSettings.Queries.GetTenantSettings.GetTenantSettingsQuery"
     };
 
     /// <summary>Únicos endpoints anónimos permitidos: autenticación pública y sondas de salud.</summary>

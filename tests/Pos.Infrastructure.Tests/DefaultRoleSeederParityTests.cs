@@ -50,7 +50,7 @@ public class DefaultRoleSeederParityTests
                 TimeProvider.System);
 
             var createResult = await handler.HandleAsync(
-                new CreateTenantCommand("Tenant A", "20601112223", "admin@tenanta.com", "Password123!"),
+                new CreateTenantCommand("Tenant A", "20601112223", "USD", "admin@tenanta.com", "Password123!"),
                 CancellationToken.None);
 
             Assert.True(createResult.IsSuccess);

@@ -308,7 +308,7 @@ public class DateRangeFilterHttpIntegrationTests : IAsyncLifetime
         using var superAdminClient = CreateClient(saPayload.Token);
         var createTenantResponse = await superAdminClient.PostAsJsonAsync(
             "/api/v1/platform/tenants",
-            new CreateTenantRequest($"Empresa DateRange {unique}", $"TAX-DR-{unique}", tenantAdminEmail, tenantPassword));
+            new CreateTenantRequest($"Empresa DateRange {unique}", $"TAX-DR-{unique}", "USD", tenantAdminEmail, tenantPassword));
 
         await AssertStatusAsync(HttpStatusCode.Created, createTenantResponse, "crear tenant");
         Guid tenantId = await createTenantResponse.Content.ReadFromJsonAsync<Guid>();

@@ -107,6 +107,7 @@ public class TenantsController : ControllerBase
         var command = new CreateTenantCommand(
             request.Name,
             request.DocumentNumber,
+            request.BaseCurrency,
             request.AdminEmail,
             request.AdminPassword);
 
