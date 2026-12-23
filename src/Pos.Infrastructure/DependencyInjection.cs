@@ -77,6 +77,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<ITransactionManager, EfTransactionManager>();
         services.AddScoped<ISkuGenerator, SqlServerSkuGenerator>();
+        services.AddScoped<IInitialStockProvisioner, Pos.Infrastructure.Persistence.Services.InitialStockProvisioner>();
         services.AddScoped<ITenantAdminConcurrencyGuard, SqlServerTenantAdminConcurrencyGuard>();
 
         services.AddScoped<ITenantRepository, TenantRepository>();

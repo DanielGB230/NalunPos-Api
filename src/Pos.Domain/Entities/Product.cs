@@ -15,6 +15,7 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
     public Guid TenantId { get; private set; }
     public string Name { get; private set; } = string.Empty;
     public string? Description { get; private set; }
+    public string? Brand { get; private set; }
     public Sku Sku { get; private set; } = null!;
     public Barcode? Barcode { get; private set; }
     public Money Price { get; private set; } = null!;
@@ -41,6 +42,7 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
         Barcode? barcode,
         Money? cost,
         UnitOfMeasure unitOfMeasure,
+        string? brand,
         TimeProvider timeProvider) : base(id)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -50,6 +52,7 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
         Price = price ?? throw new ArgumentNullException(nameof(price));
         CategoryId = categoryId != Guid.Empty ? categoryId : throw new DomainException("El ID de la categoría debe ser válido.");
         Description = description?.Trim();
+        SetBrand(brand);
         Barcode = barcode;
         Cost = cost;
         UnitOfMeasure = unitOfMeasure;
@@ -75,7 +78,7 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
         Guid categoryId,
         TimeProvider timeProvider)
     {
-        return Create(tenantId, name, sku, price, categoryId, null, null, null, UnitOfMeasure.Unit, timeProvider);
+        return Create(tenantId, name, sku, price, categoryId, null, null, null, UnitOfMeasure.Unit, null, timeProvider);
     }
 
     public static Product Create(
@@ -89,7 +92,7 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
         Money? cost,
         TimeProvider timeProvider)
     {
-        return Create(tenantId, name, sku, price, categoryId, description, barcode, cost, UnitOfMeasure.Unit, timeProvider);
+        return Create(tenantId, name, sku, price, categoryId, description, barcode, cost, UnitOfMeasure.Unit, null, timeProvider);
     }
 
     public static Product Create(
@@ -104,19 +107,41 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
         UnitOfMeasure unitOfMeasure,
         TimeProvider timeProvider)
     {
-        return new Product(Guid.CreateVersion7(), tenantId, name, sku, price, categoryId, description, barcode, cost, unitOfMeasure, timeProvider);
+        return Create(tenantId, name, sku, price, categoryId, description, barcode, cost, unitOfMeasure, null, timeProvider);
+    }
+
+    public static Product Create(
+        Guid tenantId,
+        string name,
+        Sku sku,
+        Money price,
+        Guid categoryId,
+        string? description,
+        Barcode? barcode,
+        Money? cost,
+        UnitOfMeasure unitOfMeasure,
+        string? brand,
+        TimeProvider timeProvider)
+    {
+        return new Product(Guid.CreateVersion7(), tenantId, name, sku, price, categoryId, description, barcode, cost, unitOfMeasure, brand, timeProvider);
     }
 
     public void UpdateDetails(string name, TimeProvider timeProvider)
     {
-        UpdateDetails(name, null, null, timeProvider);
+        UpdateDetails(name, null, null, null, timeProvider);
     }
 
     public void UpdateDetails(string name, string? description, Barcode? barcode, TimeProvider timeProvider)
     {
+        UpdateDetails(name, description, barcode, null, timeProvider);
+    }
+
+    public void UpdateDetails(string name, string? description, Barcode? barcode, string? brand, TimeProvider timeProvider)
+    {
         ArgumentNullException.ThrowIfNull(timeProvider);
         SetName(name);
         Description = description?.Trim();
+        SetBrand(brand);
         Barcode = barcode;
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         UpdatedAtUtc = utcNow;
@@ -196,6 +221,23 @@ public class Product : AggregateRoot<Guid>, ITenantOwnedEntity
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         UpdatedAtUtc = utcNow;
         RaiseDomainEvent(new ProductStatusChangedDomainEvent(Id, TenantId, IsActive, UpdatedAtUtc.Value));
+    }
+
+    private void SetBrand(string? brand)
+    {
+        if (string.IsNullOrWhiteSpace(brand))
+        {
+            Brand = null;
+            return;
+        }
+
+        string trimmedBrand = brand.Trim();
+        if (trimmedBrand.Length > 100)
+        {
+            throw new DomainException("La marca del producto no puede exceder 100 caracteres.");
+        }
+
+        Brand = trimmedBrand;
     }
 
     private void SetName(string name)

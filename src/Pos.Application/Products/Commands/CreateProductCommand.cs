@@ -4,6 +4,7 @@ using Pos.Application.Common.Interfaces;
 using Pos.Application.Products.DTOs;
 using Pos.Domain.Common;
 using Pos.Domain.Entities;
+using Pos.Domain.Enums;
 using Pos.Domain.Exceptions;
 using Pos.Domain.Interfaces;
 using Pos.Domain.ValueObjects;
@@ -16,11 +17,13 @@ public record CreateProductCommand(
     string Name,
     string? Sku,
     decimal PriceAmount,
-    string Currency,
     Guid CategoryId,
     string? Description = null,
     string? Barcode = null,
-    decimal? CostAmount = null
+    decimal? CostAmount = null,
+    UnitOfMeasure UnitOfMeasure = UnitOfMeasure.Unit,
+    string? Brand = null,
+    decimal? InitialStock = null
 ) : ICommand<Result<ProductDto>>;
 
 public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand, Result<ProductDto>>
@@ -33,6 +36,8 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
 
     private readonly IProductRepository _productRepository;
     private readonly ICategoryRepository _categoryRepository;
+    private readonly ITenantRepository _tenantRepository;
+    private readonly IInitialStockProvisioner _initialStockProvisioner;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICurrentTenantContext _tenantContext;
     private readonly ISkuGenerator _skuGenerator;
@@ -42,6 +47,8 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
     public CreateProductCommandHandler(
         IProductRepository productRepository,
         ICategoryRepository categoryRepository,
+        ITenantRepository tenantRepository,
+        IInitialStockProvisioner initialStockProvisioner,
         IUnitOfWork unitOfWork,
         ICurrentTenantContext tenantContext,
         ISkuGenerator skuGenerator,
@@ -50,6 +57,8 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
     {
         _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
         _categoryRepository = categoryRepository ?? throw new ArgumentNullException(nameof(categoryRepository));
+        _tenantRepository = tenantRepository ?? throw new ArgumentNullException(nameof(tenantRepository));
+        _initialStockProvisioner = initialStockProvisioner ?? throw new ArgumentNullException(nameof(initialStockProvisioner));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _skuGenerator = skuGenerator ?? throw new ArgumentNullException(nameof(skuGenerator));
@@ -70,13 +79,22 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
         }
 
         Guid tenantId = _tenantContext.RequireTenantId();
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, cancellationToken);
+        if (tenant == null)
+        {
+            return Result.Fail<ProductDto>(DomainError.NotFound(
+                "Tenant.NotFound",
+                $"No se encontró el tenant con ID '{tenantId}'."));
+        }
+
+        string baseCurrency = tenant.BaseCurrency;
         bool autoGenerateSku = string.IsNullOrWhiteSpace(request.Sku);
         Sku? manualSku = autoGenerateSku ? null : Sku.Create(request.Sku!);
         string? resolvedSku = manualSku?.Value;
 
-        // La reserva del contador y el INSERT del producto comparten transacción.
-        // Si EF lanza una violación de unicidad, la transacción se revierte y el
-        // código estable se devuelve sin persistir cambios parciales.
+        // La reserva del contador, el INSERT del producto y el stock inicial
+        // comparten transacción. La moneda de precio y costo es siempre la moneda
+        // base del tenant autenticado; nunca se acepta desde el cliente.
         try
         {
             return await _transactionManager.ExecuteInTransactionAsync(
@@ -113,8 +131,8 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
                     Product product;
                     try
                     {
-                        var priceVo = Money.Create(request.PriceAmount, request.Currency);
-                        var costVo = request.CostAmount.HasValue ? Money.Create(request.CostAmount.Value, request.Currency) : null;
+                        var priceVo = Money.Create(request.PriceAmount, baseCurrency);
+                        var costVo = request.CostAmount.HasValue ? Money.Create(request.CostAmount.Value, baseCurrency) : null;
                         var barcodeVo = !string.IsNullOrWhiteSpace(request.Barcode) ? Barcode.Create(request.Barcode) : null;
 
                         product = Product.Create(
@@ -126,6 +144,8 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
                             request.Description,
                             barcodeVo,
                             costVo,
+                            request.UnitOfMeasure,
+                            request.Brand,
                             _timeProvider);
                     }
                     catch (DomainException ex)
@@ -134,6 +154,21 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
                     }
 
                     await _productRepository.AddAsync(product, token);
+
+                    if (request.InitialStock.HasValue)
+                    {
+                        Result stockResult = await _initialStockProvisioner.AddInitialStockAsync(
+                            tenantId,
+                            product.Id,
+                            request.InitialStock.Value,
+                            token);
+                        if (stockResult.IsFailure)
+                        {
+                            // No se llama SaveChanges: el producto y el stock no se persisten.
+                            return Result.Fail<ProductDto>(stockResult.Error);
+                        }
+                    }
+
                     await _unitOfWork.SaveChangesAsync(token);
 
                     return Result.Ok(ProductDto.FromEntity(product));

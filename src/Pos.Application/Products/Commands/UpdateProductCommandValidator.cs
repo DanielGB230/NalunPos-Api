@@ -23,5 +23,9 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
 
         RuleFor(x => x.CategoryId)
             .NotEmpty().WithMessage("La categoría es requerida.");
+
+        RuleFor(x => x.Brand)
+            .Must(brand => string.IsNullOrWhiteSpace(brand) || brand.Trim().Length <= 100)
+            .WithMessage("La marca no puede exceder 100 caracteres.");
     }
 }

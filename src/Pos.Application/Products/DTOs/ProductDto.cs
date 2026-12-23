@@ -1,4 +1,5 @@
 using Pos.Domain.Entities;
+using Pos.Domain.Enums;
 
 namespace Pos.Application.Products.DTOs;
 
@@ -8,6 +9,8 @@ public record ProductDto(
     string? Description,
     string Sku,
     string? Barcode,
+    string? Brand,
+    UnitOfMeasure UnitOfMeasure,
     decimal PriceAmount,
     string Currency,
     decimal? CostAmount,
@@ -25,6 +28,8 @@ public record ProductDto(
             product.Description,
             product.Sku.Value,
             product.Barcode?.Value,
+            product.Brand,
+            product.UnitOfMeasure,
             product.Price.Amount,
             product.Price.Currency,
             product.Cost?.Amount,

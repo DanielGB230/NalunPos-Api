@@ -68,14 +68,13 @@ public class ProductCatalogInventoryE2EIntegrationTests
         categoryResponse.StatusCode.Should().Be(HttpStatusCode.Created, because: $"categoría: {categoryBody}");
         Guid categoryId = ReadId(categoryBody);
 
-        // 2. Producto real vía HTTP (el comando ya NO acepta stock inicial)
+        // 2. Producto real vía HTTP
         string sku = $"SKU-{Guid.NewGuid():N}"[..20];
         object productPayload = new
         {
             name = $"Producto E2E {Guid.NewGuid():N}"[..40],
             sku,
             priceAmount = 12.75m,
-            currency = "USD",
             categoryId,
             description = "Producto creado por la prueba E2E de SLICE 1"
         };
@@ -92,7 +91,6 @@ public class ProductCatalogInventoryE2EIntegrationTests
             name = $"Producto Duplicado {Guid.NewGuid():N}"[..40],
             sku,
             priceAmount = 1.00m,
-            currency = "USD",
             categoryId
         });
         duplicateResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -282,7 +280,6 @@ public class ProductCatalogInventoryE2EIntegrationTests
             name,
             sku,
             priceAmount = 9.99m,
-            currency = "USD",
             categoryId
         });
         string body = await response.Content.ReadAsStringAsync();

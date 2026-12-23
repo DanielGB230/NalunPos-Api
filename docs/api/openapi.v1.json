@@ -496,6 +496,12 @@
               "string"
             ]
           },
+          "brand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "categoryId": {
             "format": "uuid",
             "type": "string"
@@ -509,12 +515,18 @@
               "string"
             ]
           },
-          "currency": {
-            "type": "string"
-          },
           "description": {
             "type": [
               "null",
+              "string"
+            ]
+          },
+          "initialStock": {
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
               "string"
             ]
           },
@@ -534,12 +546,14 @@
               "null",
               "string"
             ]
+          },
+          "unitOfMeasure": {
+            "$ref": "#/components/schemas/UnitOfMeasure"
           }
         },
         "required": [
           "name",
           "priceAmount",
-          "currency",
           "categoryId"
         ],
         "type": "object"
@@ -2665,6 +2679,12 @@
               "string"
             ]
           },
+          "brand": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "categoryId": {
             "format": "uuid",
             "type": "string"
@@ -2712,6 +2732,9 @@
           "sku": {
             "type": "string"
           },
+          "unitOfMeasure": {
+            "$ref": "#/components/schemas/UnitOfMeasure"
+          },
           "updatedAtUtc": {
             "format": "date-time",
             "type": [
@@ -2726,6 +2749,8 @@
           "description",
           "sku",
           "barcode",
+          "brand",
+          "unitOfMeasure",
           "priceAmount",
           "currency",
           "costAmount",
@@ -3681,6 +3706,17 @@
         ],
         "type": "object"
       },
+      "UnitOfMeasure": {
+        "enum": [
+          "Unit",
+          "Kg",
+          "Liter",
+          "Box",
+          "Gram",
+          "Meter",
+          "Pack"
+        ]
+      },
       "UpdateBranchRequest": {
         "properties": {
           "city": {
@@ -3803,6 +3839,12 @@
       "UpdateProductRequest": {
         "properties": {
           "barcode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "brand": {
             "type": [
               "null",
               "string"

@@ -710,6 +710,10 @@ namespace Pos.Infrastructure.Migrations
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("Barcode");
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uniqueidentifier");
 

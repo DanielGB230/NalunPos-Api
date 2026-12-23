@@ -457,7 +457,6 @@ public class InventoryReadSliceIntegrationTests
             name,
             sku,
             priceAmount = 12.50m,
-            currency = "USD",
             categoryId,
             description = "Producto de SLICE I-1",
             barcode

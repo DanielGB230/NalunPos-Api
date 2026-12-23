@@ -48,11 +48,12 @@ public class ProductRepository : IProductRepository
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            string pattern = $"%{searchTerm.Trim()}%";
+            string pattern = $"%{SqlLikePattern.Escape(searchTerm.Trim())}%";
             query = query.Where(p =>
-                EF.Functions.Like(p.Name, pattern) ||
-                EF.Functions.Like(p.Sku.Value, pattern) ||
-                (p.Description != null && EF.Functions.Like(p.Description, pattern)));
+                EF.Functions.Like(p.Name, pattern, "\\") ||
+                EF.Functions.Like(p.Sku.Value, pattern, "\\") ||
+                (p.Description != null && EF.Functions.Like(p.Description, pattern, "\\")) ||
+                (p.Brand != null && EF.Functions.Like(p.Brand, pattern, "\\")));
         }
 
         int totalCount = await query.CountAsync(cancellationToken);

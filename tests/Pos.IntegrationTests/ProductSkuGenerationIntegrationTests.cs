@@ -67,7 +67,6 @@ public class ProductSkuGenerationIntegrationTests
             name = "Producto duplicado",
             sku = "MANUAL-ABC",
             priceAmount = 5.00m,
-            currency = "USD",
             categoryId
         });
         string duplicateBody = await duplicateResponse.Content.ReadAsStringAsync();
@@ -164,7 +163,6 @@ public class ProductSkuGenerationIntegrationTests
             {
                 name = $"Producto concurrente {index} {Guid.CreateVersion7():N}"[..40],
                 priceAmount = 1.00m,
-                currency = "USD",
                 categoryId
             }))
             .ToArray();
@@ -240,8 +238,8 @@ public class ProductSkuGenerationIntegrationTests
         string? sku)
     {
         object payload = sku is null
-            ? new { name, priceAmount = 9.99m, currency = "USD", categoryId }
-            : new { name, sku, priceAmount = 9.99m, currency = "USD", categoryId };
+            ? new { name, priceAmount = 9.99m, categoryId }
+            : new { name, sku, priceAmount = 9.99m, categoryId };
 
         var response = await client.PostAsJsonAsync("/api/v1/products", payload);
         string body = await response.Content.ReadAsStringAsync();

@@ -24,6 +24,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Description)
             .HasMaxLength(1000);
 
+        builder.Property(p => p.Brand)
+            .HasMaxLength(100);
+
         // Value Object SKU usando ComplexProperty nativo de EF Core 8+ / .NET 10
         builder.ComplexProperty(p => p.Sku, skuBuilder =>
         {

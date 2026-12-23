@@ -26,10 +26,6 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
         RuleFor(x => x.PriceAmount)
             .GreaterThanOrEqualTo(0).WithMessage("El precio debe ser mayor o igual a 0.");
 
-        RuleFor(x => x.Currency)
-            .NotEmpty().WithMessage("La divisa es requerida.")
-            .Length(3).WithMessage("La divisa debe ser un código ISO de 3 caracteres (ej: USD).");
-
         RuleFor(x => x.CategoryId)
             .NotEmpty().WithMessage("La categoría es requerida.");
 
@@ -38,5 +34,16 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
 
         RuleFor(x => x.Barcode)
             .MaximumLength(50).WithMessage("El código de barras no puede exceder 50 caracteres.");
+
+        RuleFor(x => x.UnitOfMeasure)
+            .IsInEnum().WithMessage("La unidad de medida no es válida.");
+
+        RuleFor(x => x.Brand)
+            .Must(brand => string.IsNullOrWhiteSpace(brand) || brand.Trim().Length <= 100)
+            .WithMessage("La marca no puede exceder 100 caracteres.");
+
+        RuleFor(x => x.InitialStock)
+            .GreaterThan(0).When(x => x.InitialStock.HasValue)
+            .WithMessage("El stock inicial debe ser mayor a 0.");
     }
 }

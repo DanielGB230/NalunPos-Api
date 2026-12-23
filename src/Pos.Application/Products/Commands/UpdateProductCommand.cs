@@ -16,7 +16,8 @@ public record UpdateProductCommand(
     string Name,
     string? Description,
     string? Barcode,
-    Guid CategoryId
+    Guid CategoryId,
+    string? Brand = null
 ) : ICommand<Result<ProductDto>>;
 
 public class UpdateProductCommandHandler : ICommandHandler<UpdateProductCommand, Result<ProductDto>>
@@ -66,7 +67,7 @@ public class UpdateProductCommandHandler : ICommandHandler<UpdateProductCommand,
         try
         {
             var barcodeVo = !string.IsNullOrWhiteSpace(request.Barcode) ? Barcode.Create(request.Barcode) : null;
-            product.UpdateDetails(request.Name, request.Description, barcodeVo, _timeProvider);
+            product.UpdateDetails(request.Name, request.Description, barcodeVo, request.Brand, _timeProvider);
         }
         catch (DomainException ex)
         {

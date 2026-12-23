@@ -218,6 +218,7 @@ public class MsSqlTestFixture : IAsyncLifetime, IDisposable
             new Pos.Infrastructure.Persistence.UnitOfWork(sp.GetRequiredService<PosDbContext>()));
         services.AddScoped<ITransactionManager, EfTransactionManager>();
         services.AddScoped<ISkuGenerator, SqlServerSkuGenerator>();
+        services.AddScoped<IInitialStockProvisioner, Pos.Infrastructure.Persistence.Services.InitialStockProvisioner>();
         services.AddScoped<ITenantAdminConcurrencyGuard, Pos.Infrastructure.Persistence.SqlServerTenantAdminConcurrencyGuard>();
 
         services.AddScoped<ITenantRepository, TenantRepository>();

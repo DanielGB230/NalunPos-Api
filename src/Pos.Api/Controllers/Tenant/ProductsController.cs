@@ -77,11 +77,13 @@ public class ProductsController : ControllerBase
             request.Name,
             request.Sku,
             request.PriceAmount,
-            request.Currency,
             request.CategoryId,
             request.Description,
             request.Barcode,
-            request.CostAmount);
+            request.CostAmount,
+            request.UnitOfMeasure,
+            request.Brand,
+            request.InitialStock);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetProductById), p => p.Id);
@@ -104,7 +106,8 @@ public class ProductsController : ControllerBase
             request.Name,
             request.Description,
             request.Barcode,
-            request.CategoryId);
+            request.CategoryId,
+            request.Brand);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
