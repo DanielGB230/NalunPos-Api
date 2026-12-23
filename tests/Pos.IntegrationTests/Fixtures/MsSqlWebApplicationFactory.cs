@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -24,12 +25,17 @@ public sealed class MsSqlWebApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly string _connectionString;
     private readonly bool _addDefaultOrigin;
+    private readonly IInterceptor[] _commandInterceptors;
 
-    public MsSqlWebApplicationFactory(string connectionString, bool addDefaultOrigin = true)
+    public MsSqlWebApplicationFactory(
+        string connectionString,
+        bool addDefaultOrigin = true,
+        params IInterceptor[] commandInterceptors)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         _connectionString = connectionString;
         _addDefaultOrigin = addDefaultOrigin;
+        _commandInterceptors = commandInterceptors ?? [];
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -132,6 +138,10 @@ public sealed class MsSqlWebApplicationFactory : WebApplicationFactory<Program>
             {
                 options.UsePosSqlServer(_connectionString);
                 options.AddPosSaveChangesInterceptors(provider);
+                if (_commandInterceptors.Length > 0)
+                {
+                    options.AddInterceptors(_commandInterceptors);
+                }
             });
         });
     }
