@@ -34,6 +34,8 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
     /// </summary>
     private const int MaxGeneratedSkuAttempts = 25;
 
+    public const string InitialStockForbiddenCode = "Product.InitialStockForbidden";
+
     private readonly IProductRepository _productRepository;
     private readonly ICategoryRepository _categoryRepository;
     private readonly ITenantRepository _tenantRepository;
@@ -42,6 +44,9 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
     private readonly ICurrentTenantContext _tenantContext;
     private readonly ISkuGenerator _skuGenerator;
     private readonly ITransactionManager _transactionManager;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IUserRepository _userRepository;
+    private readonly ICurrentUserPermissions _currentUserPermissions;
     private readonly TimeProvider _timeProvider;
 
     public CreateProductCommandHandler(
@@ -53,6 +58,9 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
         ICurrentTenantContext tenantContext,
         ISkuGenerator skuGenerator,
         ITransactionManager transactionManager,
+        ICurrentUserService currentUserService,
+        IUserRepository userRepository,
+        ICurrentUserPermissions currentUserPermissions,
         TimeProvider timeProvider)
     {
         _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
@@ -63,12 +71,26 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _skuGenerator = skuGenerator ?? throw new ArgumentNullException(nameof(skuGenerator));
         _transactionManager = transactionManager ?? throw new ArgumentNullException(nameof(transactionManager));
+        _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
+        _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
+        _currentUserPermissions = currentUserPermissions ?? throw new ArgumentNullException(nameof(currentUserPermissions));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
     public async Task<Result<ProductDto>> HandleAsync(CreateProductCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        Guid tenantId = _tenantContext.RequireTenantId();
+
+        if (request.InitialStock.HasValue)
+        {
+            DomainError? permissionError = await EnsureInitialStockPermissionAsync(tenantId, cancellationToken);
+            if (permissionError is not null)
+            {
+                return Result.Fail<ProductDto>(permissionError);
+            }
+        }
 
         var category = await _categoryRepository.GetByIdAsync(request.CategoryId, cancellationToken);
         if (category == null)
@@ -78,7 +100,6 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
                 $"No se encontró la categoría con ID '{request.CategoryId}'."));
         }
 
-        Guid tenantId = _tenantContext.RequireTenantId();
         var tenant = await _tenantRepository.GetByIdAsync(tenantId, cancellationToken);
         if (tenant == null)
         {
@@ -183,6 +204,34 @@ public class CreateProductCommandHandler : ICommandHandler<CreateProductCommand,
                 "Product.SkuAlreadyExists",
                 $"Ya existe un producto registrado con el SKU '{resolvedSku}'."));
         }
+    }
+
+    private async Task<DomainError?> EnsureInitialStockPermissionAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken)
+    {
+        const string forbiddenMessage = "No tiene permiso para registrar stock inicial en el producto.";
+
+        if (!_currentUserService.UserId.HasValue)
+        {
+            return DomainError.Forbidden(InitialStockForbiddenCode, forbiddenMessage);
+        }
+
+        var user = await _userRepository.GetByIdAsync(_currentUserService.UserId.Value, cancellationToken);
+        if (user is null || !user.IsActive || user.TenantId != tenantId)
+        {
+            return DomainError.Forbidden(InitialStockForbiddenCode, forbiddenMessage);
+        }
+
+        bool hasAdjustStockPermission = await _currentUserPermissions.HasPermissionAsync(
+            tenantId,
+            user.RoleId,
+            Permissions.Inventory.AdjustStock,
+            cancellationToken);
+
+        return hasAdjustStockPermission
+            ? null
+            : DomainError.Forbidden(InitialStockForbiddenCode, forbiddenMessage);
     }
 
     private async Task<Sku?> GenerateUniqueSkuAsync(Guid tenantId, CancellationToken cancellationToken)

@@ -3818,9 +3818,6 @@
       },
       "UpdateProductPriceRequest": {
         "properties": {
-          "currency": {
-            "type": "string"
-          },
           "priceAmount": {
             "format": "double",
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -3831,8 +3828,7 @@
           }
         },
         "required": [
-          "priceAmount",
-          "currency"
+          "priceAmount"
         ],
         "type": "object"
       },

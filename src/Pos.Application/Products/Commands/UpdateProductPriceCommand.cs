@@ -14,20 +14,28 @@ namespace Pos.Application.Products.Commands;
 public record UpdateProductPriceCommand(
     Guid ProductId,
     decimal PriceAmount,
-    string Currency,
     decimal? CostAmount = null
 ) : ICommand<Result<ProductDto>>;
 
 public class UpdateProductPriceCommandHandler : ICommandHandler<UpdateProductPriceCommand, Result<ProductDto>>
 {
     private readonly IProductRepository _productRepository;
+    private readonly ITenantRepository _tenantRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ICurrentTenantContext _tenantContext;
     private readonly TimeProvider _timeProvider;
 
-    public UpdateProductPriceCommandHandler(IProductRepository productRepository, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+    public UpdateProductPriceCommandHandler(
+        IProductRepository productRepository,
+        ITenantRepository tenantRepository,
+        IUnitOfWork unitOfWork,
+        ICurrentTenantContext tenantContext,
+        TimeProvider timeProvider)
     {
         _productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
+        _tenantRepository = tenantRepository ?? throw new ArgumentNullException(nameof(tenantRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
@@ -35,6 +43,7 @@ public class UpdateProductPriceCommandHandler : ICommandHandler<UpdateProductPri
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        Guid tenantId = _tenantContext.RequireTenantId();
         var product = await _productRepository.GetByIdAsync(request.ProductId, cancellationToken);
         if (product == null)
         {
@@ -43,10 +52,20 @@ public class UpdateProductPriceCommandHandler : ICommandHandler<UpdateProductPri
                 $"No se encontró el producto con ID '{request.ProductId}'."));
         }
 
+        var tenant = await _tenantRepository.GetByIdAsync(tenantId, cancellationToken);
+        if (tenant == null)
+        {
+            return Result.Fail<ProductDto>(DomainError.NotFound(
+                "Tenant.NotFound",
+                $"No se encontró el tenant con ID '{tenantId}'."));
+        }
+
         try
         {
-            var newPrice = Money.Create(request.PriceAmount, request.Currency);
-            var newCost = request.CostAmount.HasValue ? Money.Create(request.CostAmount.Value, request.Currency) : null;
+            // El precio y el costo se expresan siempre en la moneda base inmutable
+            // del tenant autenticado; nunca se acepta una divisa desde el cliente.
+            var newPrice = Money.Create(request.PriceAmount, tenant.BaseCurrency);
+            var newCost = request.CostAmount.HasValue ? Money.Create(request.CostAmount.Value, tenant.BaseCurrency) : null;
 
             product.UpdatePrice(newPrice, newCost, _timeProvider);
         }

@@ -31,7 +31,6 @@ public record UpdateProductRequest(
 );
 
 public record UpdateProductPriceRequest(
-    decimal PriceAmount,
-    string Currency
+    decimal PriceAmount
 );
 

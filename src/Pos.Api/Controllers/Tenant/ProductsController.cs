@@ -127,8 +127,7 @@ public class ProductsController : ControllerBase
     {
         var command = new UpdateProductPriceCommand(
             id,
-            request.PriceAmount,
-            request.Currency);
+            request.PriceAmount);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);

@@ -164,6 +164,10 @@ No queda ningún endpoint de negocio sin protección: la matriz reporta **0 fila
 
 <!-- END AUTHORIZATION MATRIX -->
 
+### 5.1 Permisos condicionales de caso de uso
+
+La matriz anterior refleja la protección primaria declarada por atributo en cada comando o consulta. Además de esa protección, `CreateProductCommand` (`POST /api/v{version}/products`, protegido por `Permissions.Products.Create`) exige en tiempo de ejecución `Permissions.Inventory.AdjustStock` cuando el cuerpo incluye `initialStock`: el handler devuelve `403` con `code = Product.InitialStockForbidden` y no persiste producto, stock, movimiento ni contador SKU. Sin `initialStock` solo se requiere `Permissions.Products.Create`. Ver ADR 0045.
+
 ### 6. Consecuencias
 
 - La autorización de endpoints queda verificada de forma reproducible y con guardas que fallan ante cualquier endpoint sin protección o exención no justificada.

@@ -19,9 +19,5 @@ public class UpdateProductPriceCommandValidator : AbstractValidator<UpdateProduc
 
         RuleFor(x => x.PriceAmount)
             .GreaterThanOrEqualTo(0).WithMessage("El precio debe ser mayor o igual a 0.");
-
-        RuleFor(x => x.Currency)
-            .NotEmpty().WithMessage("La divisa es requerida.")
-            .Length(3).WithMessage("La divisa debe ser un código ISO de 3 caracteres.");
     }
 }
