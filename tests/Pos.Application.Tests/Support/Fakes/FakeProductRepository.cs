@@ -2,6 +2,7 @@ namespace Pos.Application.Tests.Support.Fakes;
 
 using Pos.Domain.Entities;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 using Pos.Domain.ValueObjects;
 
 public sealed class FakeProductRepository : IProductRepository
@@ -48,6 +49,14 @@ public sealed class FakeProductRepository : IProductRepository
     {
         CallCount++;
         Products.Remove(product);
+    }
+
+    public Task<ProductSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        CallCount++;
+        int total = Products.Count;
+        int active = Products.Count(p => p.IsActive);
+        return Task.FromResult(new ProductSummary(total, active, total - active));
     }
 
     public Task<(IReadOnlyList<Product> Items, int TotalCount)> GetPagedAsync(

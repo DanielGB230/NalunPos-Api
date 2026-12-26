@@ -60,7 +60,7 @@ No queda ningún endpoint de negocio sin protección: la matriz reporta **0 fila
 
 <!-- BEGIN AUTHORIZATION MATRIX -->
 
-**Resumen:** 97 filas endpoint×caso de uso; 97 casos de uso distintos; 89 con `[HasPermission]`; 4 `[AuthenticatedOnly]`; 3 `[PublicUseCase]`; 1 `[AllowAnonymous]`; 0 sin protección.
+**Resumen:** 98 filas endpoint×caso de uso; 98 casos de uso distintos; 90 con `[HasPermission]`; 4 `[AuthenticatedOnly]`; 3 `[PublicUseCase]`; 1 `[AllowAnonymous]`; 0 sin protección.
 
 | # | Endpoint | Controlador.Acción | Caso de uso | Protección | Permiso | Ámbito | Anónimo |
 |---:|---|---|---|---|---|---|---|
@@ -122,45 +122,46 @@ No queda ningún endpoint de negocio sin protección: la matriz reporta **0 fila
 | 56 | POST /api/v{version}/products | ProductsController.CreateProduct | CreateProductCommand | HasPermission | Permissions.Products.Create | Tenant | no |
 | 57 | GET /api/v{version}/products/{id:guid} | ProductsController.GetProductById | GetProductByIdQuery | HasPermission | Permissions.Products.View | Tenant | no |
 | 58 | GET /api/v{version}/products | ProductsController.GetProducts | GetProductsQuery | HasPermission | Permissions.Products.View | Tenant | no |
-| 59 | PATCH /api/v{version}/products/{id:guid} | ProductsController.UpdateProduct | UpdateProductCommand | HasPermission | Permissions.Products.Update | Tenant | no |
-| 60 | PATCH /api/v{version}/products/{id:guid}/price | ProductsController.UpdateProductPrice | UpdateProductPriceCommand | HasPermission | Permissions.Products.Update | Tenant | no |
-| 61 | POST /api/v{version}/purchase-orders | PurchaseOrdersController.CreatePurchaseOrder | CreatePurchaseOrderCommand | HasPermission | Permissions.PurchaseOrders.Create | Tenant | no |
-| 62 | GET /api/v{version}/purchase-orders | PurchaseOrdersController.GetPurchaseOrders | GetPurchaseOrdersQuery | HasPermission | Permissions.PurchaseOrders.View | Tenant | no |
-| 63 | PATCH /api/v{version}/purchase-orders/{id:guid}/receive | PurchaseOrdersController.ReceivePurchaseOrder | ReceivePurchaseOrderCommand | HasPermission | Permissions.PurchaseOrders.Receive | Tenant | no |
-| 64 | PATCH /api/v{version}/purchase-orders/{id:guid}/send | PurchaseOrdersController.SendPurchaseOrder | SendPurchaseOrderCommand | HasPermission | Permissions.PurchaseOrders.Send | Tenant | no |
-| 65 | POST /api/v{version}/roles | RolesController.CreateRole | CreateRoleCommand | HasPermission | Permissions.Roles.Create | Tenant | no |
-| 66 | GET /api/v{version}/roles | RolesController.GetRoles | GetRolesQuery | HasPermission | Permissions.Roles.View | Tenant | no |
-| 67 | POST /api/v{version}/sales | SalesController.CreateSale | CreateSaleCommand | HasPermission | Permissions.Sales.Create | Tenant | no |
-| 68 | GET /api/v{version}/sales/{id:guid} | SalesController.GetSaleById | GetSaleByIdQuery | HasPermission | Permissions.Sales.View | Tenant | no |
-| 69 | GET /api/v{version}/sales | SalesController.GetSales | GetSalesQuery | HasPermission | Permissions.Sales.View | Tenant | no |
-| 70 | POST /api/v{version}/stock-adjustments | StockAdjustmentsController.CreateAdjustment | CreateStockAdjustmentCommand | HasPermission | Permissions.StockAdjustments.Create | Tenant | no |
-| 71 | POST /api/v{version}/stock-transfers | StockTransfersController.CreateTransfer | CreateStockTransferCommand | HasPermission | Permissions.StockTransfers.Create | Tenant | no |
-| 72 | GET /api/v{version}/stock-transfers | StockTransfersController.GetStockTransfers | GetStockTransfersQuery | HasPermission | Permissions.StockTransfers.View | Tenant | no |
-| 73 | PATCH /api/v{version}/suppliers/{id:guid}/status | SuppliersController.ChangeSupplierStatus | ActivateSupplierCommand | HasPermission | Permissions.Suppliers.Update | Tenant | no |
-| 74 | PATCH /api/v{version}/suppliers/{id:guid}/status | SuppliersController.ChangeSupplierStatus | DeactivateSupplierCommand | HasPermission | Permissions.Suppliers.Update | Tenant | no |
-| 75 | POST /api/v{version}/suppliers | SuppliersController.CreateSupplier | CreateSupplierCommand | HasPermission | Permissions.Suppliers.Create | Tenant | no |
-| 76 | GET /api/v{version}/suppliers/{id:guid} | SuppliersController.GetSupplierById | GetSupplierByIdQuery | HasPermission | Permissions.Suppliers.View | Tenant | no |
-| 77 | GET /api/v{version}/suppliers | SuppliersController.GetSuppliers | GetSuppliersQuery | HasPermission | Permissions.Suppliers.View | Tenant | no |
-| 78 | PATCH /api/v{version}/suppliers/{id:guid} | SuppliersController.UpdateSupplier | UpdateSupplierCommand | HasPermission | Permissions.Suppliers.Update | Tenant | no |
-| 79 | GET /api/v{version}/tenant-settings | TenantSettingsController.GetTenantSettings | GetTenantSettingsQuery | AuthenticatedOnly | — | Tenant | no |
-| 80 | PATCH /api/v{version}/platform/tenants/{id:guid}/status | TenantsController.ChangeTenantStatus | ActivateTenantCommand | HasPermission | Permissions.Platform.Tenants.Update | Sin tenant requerido | no |
-| 81 | PATCH /api/v{version}/platform/tenants/{id:guid}/status | TenantsController.ChangeTenantStatus | SuspendTenantCommand | HasPermission | Permissions.Platform.Tenants.Update | Sin tenant requerido | no |
-| 82 | POST /api/v{version}/platform/tenants | TenantsController.CreateTenant | CreateTenantCommand | HasPermission | Permissions.Platform.Tenants.Create | Sin tenant requerido | no |
-| 83 | GET /api/v{version}/platform/tenants/{id:guid} | TenantsController.GetTenantById | GetTenantByIdQuery | HasPermission | Permissions.Platform.Tenants.View | Plataforma | no |
-| 84 | GET /api/v{version}/platform/tenants | TenantsController.GetTenants | GetTenantsQuery | HasPermission | Permissions.Platform.Tenants.View | Plataforma | no |
-| 85 | GET /api/v{version}/platform/tenants/summary | TenantsController.GetTenantsSummary | GetTenantsSummaryQuery | HasPermission | Permissions.Platform.Tenants.View | Plataforma | no |
-| 86 | PATCH /api/v{version}/platform/tenants/{id:guid} | TenantsController.UpdateTenant | UpdateTenantCommand | HasPermission | Permissions.Platform.Tenants.Update | Sin tenant requerido | no |
-| 87 | PATCH /api/v{version}/users/{id:guid}/status | UsersController.ChangeUserStatus | ActivateUserCommand | HasPermission | Permissions.Users.Update | Tenant | no |
-| 88 | PATCH /api/v{version}/users/{id:guid}/status | UsersController.ChangeUserStatus | DeactivateUserCommand | HasPermission | Permissions.Users.Update | Tenant | no |
-| 89 | POST /api/v{version}/users | UsersController.CreateUser | CreateUserCommand | HasPermission | Permissions.Users.Create | Tenant | no |
-| 90 | GET /api/v{version}/users/{id:guid} | UsersController.GetUserById | GetUserByIdQuery | HasPermission | Permissions.Users.View | Tenant | no |
-| 91 | GET /api/v{version}/users | UsersController.GetUsers | GetUsersQuery | HasPermission | Permissions.Users.View | Tenant | no |
-| 92 | PATCH /api/v{version}/users/{id:guid} | UsersController.UpdateUser | UpdateUserCommand | HasPermission | Permissions.Users.Update | Tenant | no |
-| 93 | PATCH /api/v{version}/users/{id:guid}/role | UsersController.UpdateUserRole | UpdateUserRoleCommand | HasPermission | Permissions.Users.Update | Tenant | no |
-| 94 | POST /api/v{version}/warehouses | WarehousesController.CreateWarehouse | CreateWarehouseCommand | HasPermission | Permissions.Warehouses.Create | Tenant | no |
-| 95 | GET /api/v{version}/warehouses/{warehouseId:guid}/stock | WarehousesController.GetStockByWarehouse | GetStockLevelsByWarehouseQuery | HasPermission | Permissions.Inventory.View | Tenant | no |
-| 96 | GET /api/v{version}/warehouses/{warehouseId:guid}/movements | WarehousesController.GetWarehouseMovements | GetWarehouseMovementsQuery | HasPermission | Permissions.Inventory.View | Tenant | no |
-| 97 | GET /api/v{version}/warehouses | WarehousesController.GetWarehouses | GetWarehousesQuery | HasPermission | Permissions.Warehouses.View | Tenant | no |
+| 59 | GET /api/v{version}/products/summary | ProductsController.GetProductsSummary | GetProductsSummaryQuery | HasPermission | Permissions.Products.View | Tenant | no |
+| 60 | PATCH /api/v{version}/products/{id:guid} | ProductsController.UpdateProduct | UpdateProductCommand | HasPermission | Permissions.Products.Update | Tenant | no |
+| 61 | PATCH /api/v{version}/products/{id:guid}/price | ProductsController.UpdateProductPrice | UpdateProductPriceCommand | HasPermission | Permissions.Products.Update | Tenant | no |
+| 62 | POST /api/v{version}/purchase-orders | PurchaseOrdersController.CreatePurchaseOrder | CreatePurchaseOrderCommand | HasPermission | Permissions.PurchaseOrders.Create | Tenant | no |
+| 63 | GET /api/v{version}/purchase-orders | PurchaseOrdersController.GetPurchaseOrders | GetPurchaseOrdersQuery | HasPermission | Permissions.PurchaseOrders.View | Tenant | no |
+| 64 | PATCH /api/v{version}/purchase-orders/{id:guid}/receive | PurchaseOrdersController.ReceivePurchaseOrder | ReceivePurchaseOrderCommand | HasPermission | Permissions.PurchaseOrders.Receive | Tenant | no |
+| 65 | PATCH /api/v{version}/purchase-orders/{id:guid}/send | PurchaseOrdersController.SendPurchaseOrder | SendPurchaseOrderCommand | HasPermission | Permissions.PurchaseOrders.Send | Tenant | no |
+| 66 | POST /api/v{version}/roles | RolesController.CreateRole | CreateRoleCommand | HasPermission | Permissions.Roles.Create | Tenant | no |
+| 67 | GET /api/v{version}/roles | RolesController.GetRoles | GetRolesQuery | HasPermission | Permissions.Roles.View | Tenant | no |
+| 68 | POST /api/v{version}/sales | SalesController.CreateSale | CreateSaleCommand | HasPermission | Permissions.Sales.Create | Tenant | no |
+| 69 | GET /api/v{version}/sales/{id:guid} | SalesController.GetSaleById | GetSaleByIdQuery | HasPermission | Permissions.Sales.View | Tenant | no |
+| 70 | GET /api/v{version}/sales | SalesController.GetSales | GetSalesQuery | HasPermission | Permissions.Sales.View | Tenant | no |
+| 71 | POST /api/v{version}/stock-adjustments | StockAdjustmentsController.CreateAdjustment | CreateStockAdjustmentCommand | HasPermission | Permissions.StockAdjustments.Create | Tenant | no |
+| 72 | POST /api/v{version}/stock-transfers | StockTransfersController.CreateTransfer | CreateStockTransferCommand | HasPermission | Permissions.StockTransfers.Create | Tenant | no |
+| 73 | GET /api/v{version}/stock-transfers | StockTransfersController.GetStockTransfers | GetStockTransfersQuery | HasPermission | Permissions.StockTransfers.View | Tenant | no |
+| 74 | PATCH /api/v{version}/suppliers/{id:guid}/status | SuppliersController.ChangeSupplierStatus | ActivateSupplierCommand | HasPermission | Permissions.Suppliers.Update | Tenant | no |
+| 75 | PATCH /api/v{version}/suppliers/{id:guid}/status | SuppliersController.ChangeSupplierStatus | DeactivateSupplierCommand | HasPermission | Permissions.Suppliers.Update | Tenant | no |
+| 76 | POST /api/v{version}/suppliers | SuppliersController.CreateSupplier | CreateSupplierCommand | HasPermission | Permissions.Suppliers.Create | Tenant | no |
+| 77 | GET /api/v{version}/suppliers/{id:guid} | SuppliersController.GetSupplierById | GetSupplierByIdQuery | HasPermission | Permissions.Suppliers.View | Tenant | no |
+| 78 | GET /api/v{version}/suppliers | SuppliersController.GetSuppliers | GetSuppliersQuery | HasPermission | Permissions.Suppliers.View | Tenant | no |
+| 79 | PATCH /api/v{version}/suppliers/{id:guid} | SuppliersController.UpdateSupplier | UpdateSupplierCommand | HasPermission | Permissions.Suppliers.Update | Tenant | no |
+| 80 | GET /api/v{version}/tenant-settings | TenantSettingsController.GetTenantSettings | GetTenantSettingsQuery | AuthenticatedOnly | — | Tenant | no |
+| 81 | PATCH /api/v{version}/platform/tenants/{id:guid}/status | TenantsController.ChangeTenantStatus | ActivateTenantCommand | HasPermission | Permissions.Platform.Tenants.Update | Sin tenant requerido | no |
+| 82 | PATCH /api/v{version}/platform/tenants/{id:guid}/status | TenantsController.ChangeTenantStatus | SuspendTenantCommand | HasPermission | Permissions.Platform.Tenants.Update | Sin tenant requerido | no |
+| 83 | POST /api/v{version}/platform/tenants | TenantsController.CreateTenant | CreateTenantCommand | HasPermission | Permissions.Platform.Tenants.Create | Sin tenant requerido | no |
+| 84 | GET /api/v{version}/platform/tenants/{id:guid} | TenantsController.GetTenantById | GetTenantByIdQuery | HasPermission | Permissions.Platform.Tenants.View | Plataforma | no |
+| 85 | GET /api/v{version}/platform/tenants | TenantsController.GetTenants | GetTenantsQuery | HasPermission | Permissions.Platform.Tenants.View | Plataforma | no |
+| 86 | GET /api/v{version}/platform/tenants/summary | TenantsController.GetTenantsSummary | GetTenantsSummaryQuery | HasPermission | Permissions.Platform.Tenants.View | Plataforma | no |
+| 87 | PATCH /api/v{version}/platform/tenants/{id:guid} | TenantsController.UpdateTenant | UpdateTenantCommand | HasPermission | Permissions.Platform.Tenants.Update | Sin tenant requerido | no |
+| 88 | PATCH /api/v{version}/users/{id:guid}/status | UsersController.ChangeUserStatus | ActivateUserCommand | HasPermission | Permissions.Users.Update | Tenant | no |
+| 89 | PATCH /api/v{version}/users/{id:guid}/status | UsersController.ChangeUserStatus | DeactivateUserCommand | HasPermission | Permissions.Users.Update | Tenant | no |
+| 90 | POST /api/v{version}/users | UsersController.CreateUser | CreateUserCommand | HasPermission | Permissions.Users.Create | Tenant | no |
+| 91 | GET /api/v{version}/users/{id:guid} | UsersController.GetUserById | GetUserByIdQuery | HasPermission | Permissions.Users.View | Tenant | no |
+| 92 | GET /api/v{version}/users | UsersController.GetUsers | GetUsersQuery | HasPermission | Permissions.Users.View | Tenant | no |
+| 93 | PATCH /api/v{version}/users/{id:guid} | UsersController.UpdateUser | UpdateUserCommand | HasPermission | Permissions.Users.Update | Tenant | no |
+| 94 | PATCH /api/v{version}/users/{id:guid}/role | UsersController.UpdateUserRole | UpdateUserRoleCommand | HasPermission | Permissions.Users.Update | Tenant | no |
+| 95 | POST /api/v{version}/warehouses | WarehousesController.CreateWarehouse | CreateWarehouseCommand | HasPermission | Permissions.Warehouses.Create | Tenant | no |
+| 96 | GET /api/v{version}/warehouses/{warehouseId:guid}/stock | WarehousesController.GetStockByWarehouse | GetStockLevelsByWarehouseQuery | HasPermission | Permissions.Inventory.View | Tenant | no |
+| 97 | GET /api/v{version}/warehouses/{warehouseId:guid}/movements | WarehousesController.GetWarehouseMovements | GetWarehouseMovementsQuery | HasPermission | Permissions.Inventory.View | Tenant | no |
+| 98 | GET /api/v{version}/warehouses | WarehousesController.GetWarehouses | GetWarehousesQuery | HasPermission | Permissions.Warehouses.View | Tenant | no |
 
 <!-- END AUTHORIZATION MATRIX -->
 

@@ -49,6 +49,18 @@ public class ProductsController : ControllerBase
         return Ok(result);
     }
 
+    [UseCase<GetProductsSummaryQuery>]
+    [HttpGet("summary")]
+    [ProducesResponseType(typeof(ProductSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ProductSummaryDto>> GetProductsSummary(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _dispatcher.SendAsync(new GetProductsSummaryQuery(), cancellationToken);
+        return Ok(result);
+    }
+
     [UseCase<GetProductByIdQuery>]
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]

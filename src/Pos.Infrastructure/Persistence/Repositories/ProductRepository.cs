@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Pos.Domain.Entities;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 using Pos.Domain.ValueObjects;
 using Pos.Infrastructure.Persistence.Context;
 
@@ -65,6 +66,28 @@ public class ProductRepository : IProductRepository
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
+    }
+
+    public async Task<ProductSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        // UNA sola consulta agrupada: los tres contadores salen del mismo barrido.
+        var summary = await _context.Products
+            .AsNoTracking()
+            .GroupBy(_ => 1)
+            .Select(group => new
+            {
+                Total = group.Count(),
+                Active = group.Count(p => p.IsActive),
+                Inactive = group.Count(p => !p.IsActive)
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return summary is null
+            ? new ProductSummary(0, 0, 0)
+            : new ProductSummary(
+                summary.Total,
+                summary.Active,
+                summary.Inactive);
     }
 
     public async Task<bool> ExistsBySkuAsync(Sku sku, Guid? excludeId = null, CancellationToken cancellationToken = default)
