@@ -72,7 +72,7 @@ public class TenantIsolationIntegrationTests
 
         // Case 1: isActive = null (Fetch ALL items of tenant)
         var (categoriesNull, _) = await catRepo.GetPagedAsync(new CategoryListFilter(1, 100, null, IsActive: null));
-        var (productsNull, _) = await prodRepo.GetPagedAsync(1, 100, null, null, isActive: null);
+        var (productsNull, _) = await prodRepo.GetPagedAsync(new ProductListFilter(1, 100, null, IsActive: null));
 
         _output.WriteLine($"[isActive = null] Categories retrieved: {categoriesNull.Count}, Products retrieved: {productsNull.Count}");
         foreach (var c in categoriesNull) _output.WriteLine($"  Cat: {c.Name}, TenantId: {c.TenantId}");
@@ -85,7 +85,7 @@ public class TenantIsolationIntegrationTests
 
         // Case 2: isActive = true (Fetch active items only)
         var (categoriesTrue, _) = await catRepo.GetPagedAsync(new CategoryListFilter(1, 100, null, IsActive: true));
-        var (productsTrue, _) = await prodRepo.GetPagedAsync(1, 100, null, null, isActive: true);
+        var (productsTrue, _) = await prodRepo.GetPagedAsync(new ProductListFilter(1, 100, null, IsActive: true));
 
         Assert.Single(categoriesTrue);
         Assert.All(categoriesTrue, c => { Assert.Equal(tenantAId, c.TenantId); Assert.True(c.IsActive); });
@@ -94,7 +94,7 @@ public class TenantIsolationIntegrationTests
 
         // Case 3: isActive = false (Fetch inactive items only)
         var (categoriesFalse, _) = await catRepo.GetPagedAsync(new CategoryListFilter(1, 100, null, IsActive: false));
-        var (productsFalse, _) = await prodRepo.GetPagedAsync(1, 100, null, null, isActive: false);
+        var (productsFalse, _) = await prodRepo.GetPagedAsync(new ProductListFilter(1, 100, null, IsActive: false));
 
         Assert.Single(categoriesFalse);
         Assert.All(categoriesFalse, c => { Assert.Equal(tenantAId, c.TenantId); Assert.False(c.IsActive); });

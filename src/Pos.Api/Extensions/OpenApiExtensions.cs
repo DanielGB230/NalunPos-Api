@@ -18,6 +18,7 @@ public static class OpenApiExtensions
             options.AddOperationTransformer<AuthorizationResponsesOperationTransformer>();
             options.AddOperationTransformer<TenantListQueryParametersOperationTransformer>();
             options.AddOperationTransformer<CategoryListQueryParametersOperationTransformer>();
+            options.AddOperationTransformer<ProductListQueryParametersOperationTransformer>();
 
             options.AddDocumentTransformer((document, context, cancellationToken) =>
             {

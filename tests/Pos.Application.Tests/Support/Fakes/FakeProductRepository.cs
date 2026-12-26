@@ -60,11 +60,7 @@ public sealed class FakeProductRepository : IProductRepository
     }
 
     public Task<(IReadOnlyList<Product> Items, int TotalCount)> GetPagedAsync(
-        int pageNumber,
-        int pageSize,
-        string? searchTerm,
-        Guid? categoryId = null,
-        bool? isActive = null,
+        ProductListFilter filter,
         CancellationToken cancellationToken = default)
     {
         CallCount++;

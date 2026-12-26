@@ -43,7 +43,9 @@ public class ProductsController : ControllerBase
             request.PageSize,
             request.SearchTerm,
             request.CategoryId,
-            request.IsActive);
+            request.IsActive,
+            request.CreatedFrom,
+            request.CreatedTo);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);

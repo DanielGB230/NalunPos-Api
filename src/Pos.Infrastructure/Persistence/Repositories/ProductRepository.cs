@@ -28,28 +28,26 @@ public class ProductRepository : IProductRepository
     }
 
     public async Task<(IReadOnlyList<Product> Items, int TotalCount)> GetPagedAsync(
-        int pageNumber,
-        int pageSize,
-        string? searchTerm,
-        Guid? categoryId,
-        bool? isActive = null,
+        ProductListFilter filter,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(filter);
+
         var query = _context.Products.AsNoTracking().AsQueryable();
 
-        if (isActive.HasValue)
+        if (filter.IsActive.HasValue)
         {
-            query = query.Where(p => p.IsActive == isActive.Value);
+            query = query.Where(p => p.IsActive == filter.IsActive.Value);
         }
 
-        if (categoryId.HasValue && categoryId.Value != Guid.Empty)
+        if (filter.CategoryId.HasValue && filter.CategoryId.Value != Guid.Empty)
         {
-            query = query.Where(p => p.CategoryId == categoryId.Value);
+            query = query.Where(p => p.CategoryId == filter.CategoryId.Value);
         }
 
-        if (!string.IsNullOrWhiteSpace(searchTerm))
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
-            string pattern = $"%{SqlLikePattern.Escape(searchTerm.Trim())}%";
+            string pattern = $"%{SqlLikePattern.Escape(filter.SearchTerm.Trim())}%";
             query = query.Where(p =>
                 EF.Functions.Like(p.Name, pattern, "\\") ||
                 EF.Functions.Like(p.Sku.Value, pattern, "\\") ||
@@ -57,12 +55,28 @@ public class ProductRepository : IProductRepository
                 (p.Brand != null && EF.Functions.Like(p.Brand, pattern, "\\")));
         }
 
+        // createdFrom es inclusivo: CreatedAtUtc >= createdFrom.
+        if (filter.CreatedFrom.HasValue)
+        {
+            query = query.Where(p => p.CreatedAtUtc >= filter.CreatedFrom.Value);
+        }
+
+        // createdTo es EXCLUSIVO: CreatedAtUtc < createdTo. Con un rango [from, to) un
+        // producto creado exactamente en el límite superior nunca aparece en el intervalo.
+        if (filter.CreatedTo.HasValue)
+        {
+            query = query.Where(p => p.CreatedAtUtc < filter.CreatedTo.Value);
+        }
+
         int totalCount = await query.CountAsync(cancellationToken);
 
+        // El orden desempata por Id: la paginación es estable aunque dos filas compartan nombre
+        // bajo la colación vigente de SQL Server.
         var items = await query
             .OrderBy(p => p.Name)
-            .Skip((pageNumber - 1) * pageSize)
-            .Take(pageSize)
+            .ThenBy(p => p.Id)
+            .Skip((filter.PageNumber - 1) * filter.PageSize)
+            .Take(filter.PageSize)
             .ToListAsync(cancellationToken);
 
         return (items, totalCount);
