@@ -10020,6 +10020,7 @@
       "get": {
         "parameters": [
           {
+            "description": "Término de búsqueda por nombre, SKU, descripción o marca (máximo 100 caracteres). Los caracteres % y _ se buscan literalmente.",
             "in": "query",
             "name": "SearchTerm",
             "schema": {
@@ -10027,6 +10028,7 @@
             }
           },
           {
+            "description": "Categoría exacta del producto.",
             "in": "query",
             "name": "CategoryId",
             "schema": {
@@ -10035,6 +10037,7 @@
             }
           },
           {
+            "description": "Estado exacto del producto: true (activos) o false (inactivos).",
             "in": "query",
             "name": "IsActive",
             "schema": {
@@ -10042,6 +10045,25 @@
             }
           },
           {
+            "description": "Límite inferior inclusivo del rango de creación: CreatedAtUtc >= createdFrom. Instante UTC con offset explícito (por ejemplo, 2026-01-01T00:00:00Z).",
+            "in": "query",
+            "name": "CreatedFrom",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Límite superior EXCLUSIVO del rango de creación: CreatedAtUtc < createdTo. Instante UTC con offset explícito (por ejemplo, 2026-02-01T00:00:00Z). Para un día local completo, envía el inicio del día siguiente. Si createdFrom > createdTo devuelve 400 con code Product.InvalidDateRange.",
+            "in": "query",
+            "name": "CreatedTo",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Página solicitada (>= 1). Fuera de rango devuelve 400 con code Product.PageNumberOutOfRange.",
             "in": "query",
             "name": "PageNumber",
             "schema": {
@@ -10054,6 +10076,7 @@
             }
           },
           {
+            "description": "Tamaño de página entre 1 y 100. Fuera de rango devuelve 400 con code Product.PageSizeOutOfRange.",
             "in": "query",
             "name": "PageSize",
             "schema": {
