@@ -29,22 +29,26 @@ public class OutboxProcessorConcurrencyIntegrationTests
     [Fact]
     public async Task OutboxProcessor_WhenTwoReplicasRunConcurrently_NeverDeliversSameMessageTwice()
     {
-        // 1. Arrange: Sembrar 20 mensajes pendientes de outbox en SQL Server
+        // 1. Arrange: Sembrar 20 mensajes pendientes de outbox en SQL Server.
+        // Se usa una fecha anterior a cualquier mensaje creado por otras pruebas para que
+        // el reclamo global por lotes procese primero estos 20 mensajes y no los descarte
+        // por el backlog pendiente que comparte la base de datos de integración.
         var tenantId = Guid.NewGuid();
         var payloads = Enumerable.Range(0, 20).Select(i => $"ConcurrentPayload-{Guid.NewGuid():N}-{i}").ToList();
+        DateTimeOffset baseOccurredOnUtc = new(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
         using (var db = _fixture.CreateDbContext(tenantId: null, isSuperAdmin: true))
         {
-            foreach (var payload in payloads)
+            for (int i = 0; i < payloads.Count; i++)
             {
-                var evt = new ConcurrentOutboxIntegrationEvent(Guid.NewGuid(), payload);
+                var evt = new ConcurrentOutboxIntegrationEvent(Guid.NewGuid(), payloads[i]);
                 var content = JsonSerializer.Serialize(evt);
                 var message = OutboxMessage.Create(
                     Guid.NewGuid(),
                     tenantId,
                     typeof(ConcurrentOutboxIntegrationEvent).AssemblyQualifiedName!,
                     content,
-                    DateTimeOffset.UtcNow);
+                    baseOccurredOnUtc.AddMilliseconds(i));
 
                 db.OutboxMessages.Add(message);
             }
