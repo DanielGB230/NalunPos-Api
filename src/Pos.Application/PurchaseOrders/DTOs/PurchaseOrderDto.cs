@@ -17,7 +17,9 @@ public record PurchaseOrderLineDto(
 public record PurchaseOrderDto(
     Guid Id,
     Guid SupplierId,
+    string SupplierName,
     Guid WarehouseId,
+    string WarehouseName,
     string OrderNumber,
     string? Notes,
     PurchaseOrderStatus Status,
@@ -29,7 +31,10 @@ public record PurchaseOrderDto(
     DateTime? UpdatedAtUtc
 )
 {
-    public static PurchaseOrderDto FromEntity(PurchaseOrder o)
+    public static PurchaseOrderDto FromEntity(
+        PurchaseOrder o,
+        string supplierName,
+        string warehouseName)
     {
         var lines = o.Lines.Select(l => new PurchaseOrderLineDto(
             l.Id, l.ProductId,
@@ -38,7 +43,7 @@ public record PurchaseOrderDto(
         )).ToList();
 
         return new PurchaseOrderDto(
-            o.Id, o.SupplierId, o.WarehouseId, o.OrderNumber, o.Notes,
+            o.Id, o.SupplierId, supplierName, o.WarehouseId, warehouseName, o.OrderNumber, o.Notes,
             o.Status, o.Status.ToString(),
             o.TotalOrderedCost.Amount, o.TotalOrderedCost.Currency,
             lines, o.CreatedAtUtc, o.UpdatedAtUtc

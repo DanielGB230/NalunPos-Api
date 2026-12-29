@@ -29,6 +29,8 @@ public record ReceivePurchaseOrderCommand(
 public class ReceivePurchaseOrderCommandHandler : ICommandHandler<ReceivePurchaseOrderCommand, Result<PurchaseOrderDto>>
 {
     private readonly IPurchaseOrderRepository _orderRepository;
+    private readonly ISupplierRepository _supplierRepository;
+    private readonly IWarehouseRepository _warehouseRepository;
     private readonly IStockLevelRepository _stockLevelRepository;
     private readonly IInventoryRepository _inventoryRepository;
     private readonly ICurrentTenantContext _tenantContext;
@@ -37,6 +39,8 @@ public class ReceivePurchaseOrderCommandHandler : ICommandHandler<ReceivePurchas
 
     public ReceivePurchaseOrderCommandHandler(
         IPurchaseOrderRepository orderRepository,
+        ISupplierRepository supplierRepository,
+        IWarehouseRepository warehouseRepository,
         IStockLevelRepository stockLevelRepository,
         IInventoryRepository inventoryRepository,
         ICurrentTenantContext tenantContext,
@@ -44,6 +48,8 @@ public class ReceivePurchaseOrderCommandHandler : ICommandHandler<ReceivePurchas
         TimeProvider timeProvider)
     {
         _orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
+        _supplierRepository = supplierRepository ?? throw new ArgumentNullException(nameof(supplierRepository));
+        _warehouseRepository = warehouseRepository ?? throw new ArgumentNullException(nameof(warehouseRepository));
         _stockLevelRepository = stockLevelRepository ?? throw new ArgumentNullException(nameof(stockLevelRepository));
         _inventoryRepository = inventoryRepository ?? throw new ArgumentNullException(nameof(inventoryRepository));
         _tenantContext = tenantContext ?? throw new ArgumentNullException(nameof(tenantContext));
@@ -116,6 +122,12 @@ public class ReceivePurchaseOrderCommandHandler : ICommandHandler<ReceivePurchas
         // 3. ÚNICO SaveChangesAsync — commit atómico de todo lo anterior
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Ok(PurchaseOrderDto.FromEntity(order));
+        var supplier = await _supplierRepository.GetByIdAsync(order.SupplierId, cancellationToken);
+        var warehouse = await _warehouseRepository.GetByIdAsync(order.WarehouseId, cancellationToken);
+
+        return Result.Ok(PurchaseOrderDto.FromEntity(
+            order,
+            supplier?.Name ?? string.Empty,
+            warehouse?.Name ?? string.Empty));
     }
 }

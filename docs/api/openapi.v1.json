@@ -2885,6 +2885,9 @@
             "format": "uuid",
             "type": "string"
           },
+          "supplierName": {
+            "type": "string"
+          },
           "totalOrderedCostAmount": {
             "format": "double",
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
@@ -2903,12 +2906,17 @@
           "warehouseId": {
             "format": "uuid",
             "type": "string"
+          },
+          "warehouseName": {
+            "type": "string"
           }
         },
         "required": [
           "id",
           "supplierId",
+          "supplierName",
           "warehouseId",
+          "warehouseName",
           "orderNumber",
           "notes",
           "status",
@@ -2990,6 +2998,67 @@
           "Received",
           "Cancelled"
         ]
+      },
+      "PurchaseOrderSummaryDto": {
+        "properties": {
+          "cancelled": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "draft": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "partiallyReceived": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "received": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sent": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "total",
+          "draft",
+          "sent",
+          "partiallyReceived",
+          "received",
+          "cancelled"
+        ],
+        "type": "object"
       },
       "ReceivePurchaseOrderItemRequest": {
         "properties": {
@@ -10608,6 +10677,23 @@
       "get": {
         "parameters": [
           {
+            "description": "Término de búsqueda por número de orden o nombre del proveedor (máximo 100 caracteres). Los caracteres %, _ y [ se buscan literalmente.",
+            "in": "query",
+            "name": "SearchTerm",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Estado exacto de la orden de compra: Draft, Sent, PartiallyReceived, Received o Cancelled.",
+            "in": "query",
+            "name": "Status",
+            "schema": {
+              "$ref": "#/components/schemas/PurchaseOrderStatus"
+            }
+          },
+          {
+            "description": "Proveedor exacto de la orden de compra.",
             "in": "query",
             "name": "SupplierId",
             "schema": {
@@ -10616,6 +10702,7 @@
             }
           },
           {
+            "description": "Almacén destino exacto de la orden de compra.",
             "in": "query",
             "name": "WarehouseId",
             "schema": {
@@ -10624,13 +10711,25 @@
             }
           },
           {
+            "description": "Límite inferior inclusivo del rango de creación: CreatedAtUtc >= createdFrom. Instante UTC con offset explícito (por ejemplo, 2026-01-01T00:00:00Z).",
             "in": "query",
-            "name": "Status",
+            "name": "CreatedFrom",
             "schema": {
-              "$ref": "#/components/schemas/PurchaseOrderStatus"
+              "format": "date-time",
+              "type": "string"
             }
           },
           {
+            "description": "Límite superior EXCLUSIVO del rango de creación: CreatedAtUtc < createdTo. Instante UTC con offset explícito (por ejemplo, 2026-02-01T00:00:00Z). Para un día local completo, envía el inicio del día siguiente. Si createdFrom > createdTo devuelve 400 con code PurchaseOrder.InvalidDateRange.",
+            "in": "query",
+            "name": "CreatedTo",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Página solicitada (>= 1). Fuera de rango devuelve 400 con code PurchaseOrder.PageNumberOutOfRange.",
             "in": "query",
             "name": "PageNumber",
             "schema": {
@@ -10643,6 +10742,7 @@
             }
           },
           {
+            "description": "Tamaño de página entre 1 y 100. Fuera de rango devuelve 400 con code PurchaseOrder.PageSizeOutOfRange.",
             "in": "query",
             "name": "PageSize",
             "schema": {
@@ -10675,6 +10775,26 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "401": {
             "content": {
@@ -10862,6 +10982,75 @@
               }
             },
             "description": "Conflict"
+          }
+        },
+        "tags": [
+          "PurchaseOrders"
+        ]
+      }
+    },
+    "/api/v1/purchase-orders/summary": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderSummaryDto"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderSummaryDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
           }
         },
         "tags": [

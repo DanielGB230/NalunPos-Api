@@ -20,6 +20,7 @@ public static class OpenApiExtensions
             options.AddOperationTransformer<CategoryListQueryParametersOperationTransformer>();
             options.AddOperationTransformer<ProductListQueryParametersOperationTransformer>();
             options.AddOperationTransformer<SupplierListQueryParametersOperationTransformer>();
+            options.AddOperationTransformer<PurchaseOrderListQueryParametersOperationTransformer>();
 
             options.AddDocumentTransformer((document, context, cancellationToken) =>
             {

@@ -15,15 +15,21 @@ public record SendPurchaseOrderCommand(Guid PurchaseOrderId) : ICommand<Result<P
 public class SendPurchaseOrderCommandHandler : ICommandHandler<SendPurchaseOrderCommand, Result<PurchaseOrderDto>>
 {
     private readonly IPurchaseOrderRepository _orderRepository;
+    private readonly ISupplierRepository _supplierRepository;
+    private readonly IWarehouseRepository _warehouseRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
     public SendPurchaseOrderCommandHandler(
         IPurchaseOrderRepository orderRepository,
+        ISupplierRepository supplierRepository,
+        IWarehouseRepository warehouseRepository,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         _orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
+        _supplierRepository = supplierRepository ?? throw new ArgumentNullException(nameof(supplierRepository));
+        _warehouseRepository = warehouseRepository ?? throw new ArgumentNullException(nameof(warehouseRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
@@ -48,6 +54,12 @@ public class SendPurchaseOrderCommandHandler : ICommandHandler<SendPurchaseOrder
         _orderRepository.Update(order);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Ok(PurchaseOrderDto.FromEntity(order));
+        var supplier = await _supplierRepository.GetByIdAsync(order.SupplierId, cancellationToken);
+        var warehouse = await _warehouseRepository.GetByIdAsync(order.WarehouseId, cancellationToken);
+
+        return Result.Ok(PurchaseOrderDto.FromEntity(
+            order,
+            supplier?.Name ?? string.Empty,
+            warehouse?.Name ?? string.Empty));
     }
 }

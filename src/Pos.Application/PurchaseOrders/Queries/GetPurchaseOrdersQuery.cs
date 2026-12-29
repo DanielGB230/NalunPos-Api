@@ -1,40 +1,26 @@
 using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Authorization;
 using Pos.Application.Common.Interfaces;
+using Pos.Application.Common.Models;
 using Pos.Application.PurchaseOrders.DTOs;
 using Pos.Domain.Common;
-using Pos.Domain.Interfaces;
+using Pos.Domain.Enums;
 
 namespace Pos.Application.PurchaseOrders.Queries;
 
+/// <summary>
+/// Query interna que transporta los parámetros de filtro y paginación al Handler.
+/// Devuelve un <see cref="Result{T}"/> con <see cref="PagedResult{T}"/> para conservar el
+/// contrato JSON declarado por el endpoint y propagar errores de validación estables.
+/// </summary>
 [HasPermission(Permissions.PurchaseOrders.View)]
 public record GetPurchaseOrdersQuery(
     int PageNumber = 1,
     int PageSize = 20,
+    string? SearchTerm = null,
+    PurchaseOrderStatus? Status = null,
     Guid? SupplierId = null,
     Guid? WarehouseId = null,
-    Pos.Domain.Enums.PurchaseOrderStatus? Status = null
-) : IQuery<Result<(IReadOnlyList<PurchaseOrderDto> Items, int TotalCount)>>;
-
-public class GetPurchaseOrdersQueryHandler
-    : IQueryHandler<GetPurchaseOrdersQuery, Result<(IReadOnlyList<PurchaseOrderDto> Items, int TotalCount)>>
-{
-    private readonly IPurchaseOrderRepository _orderRepository;
-
-    public GetPurchaseOrdersQueryHandler(IPurchaseOrderRepository orderRepository)
-        => _orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
-
-    public async Task<Result<(IReadOnlyList<PurchaseOrderDto> Items, int TotalCount)>> HandleAsync(
-        GetPurchaseOrdersQuery query, CancellationToken cancellationToken)
-    {
-        var (items, total) = await _orderRepository.GetPagedAsync(
-            query.PageNumber,
-            query.PageSize,
-            status: query.Status,
-            supplierId: query.SupplierId,
-            warehouseId: query.WarehouseId,
-            cancellationToken: cancellationToken);
-        var dtos = items.Select(PurchaseOrderDto.FromEntity).ToList();
-        return Result.Ok<(IReadOnlyList<PurchaseOrderDto>, int)>((dtos, total));
-    }
-}
+    DateTime? CreatedFrom = null,
+    DateTime? CreatedTo = null
+) : IQuery<Result<PagedResult<PurchaseOrderDto>>>;

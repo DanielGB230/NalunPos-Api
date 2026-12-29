@@ -5,6 +5,7 @@ using Pos.Api.Contracts.Requests;
 using Pos.Api.Extensions;
 using Pos.Application.Common.Attributes;
 using Pos.Application.Common.Interfaces;
+using Pos.Application.Common.Models;
 using Pos.Application.PurchaseOrders.Commands;
 using Pos.Application.PurchaseOrders.DTOs;
 using Pos.Application.PurchaseOrders.Queries;
@@ -24,9 +25,23 @@ public class PurchaseOrdersController : ControllerBase
         _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
     }
 
+    /// <summary>
+    /// Obtiene la lista paginada de Órdenes de Compra del tenant actual.
+    /// </summary>
+    /// <remarks>
+    /// Paginación validada explícitamente: pageNumber &gt;= 1 y pageSize entre 1 y 100; fuera de rango
+    /// devuelve 400 con code estable. El rango de fechas es [createdFrom, createdTo): createdFrom es
+    /// inclusivo y createdTo es EXCLUSIVO, ambos en UTC. La búsqueda cubre número de orden y nombre
+    /// del proveedor con comodines SQL escapados. El orden es determinista (CreatedAtUtc desc, Id).
+    /// </remarks>
+    /// <param name="request">Filtros de paginación, búsqueda, estado, proveedor, almacén y rango de creación</param>
+    /// <param name="cancellationToken">Token de cancelación</param>
     [UseCase<GetPurchaseOrdersQuery>]
     [HttpGet]
-    [ProducesResponseType(typeof(Pos.Application.Common.Models.PagedResult<PurchaseOrderDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(PagedResult<PurchaseOrderDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetPurchaseOrders(
         [FromQuery] GetPurchaseOrdersRequest request,
         CancellationToken cancellationToken = default)
@@ -34,11 +49,36 @@ public class PurchaseOrdersController : ControllerBase
         var query = new GetPurchaseOrdersQuery(
             PageNumber: request.PageNumber,
             PageSize: request.PageSize,
+            SearchTerm: request.SearchTerm,
+            Status: request.Status,
             SupplierId: request.SupplierId,
             WarehouseId: request.WarehouseId,
-            Status: request.Status);
+            CreatedFrom: request.CreatedFrom,
+            CreatedTo: request.CreatedTo);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
+    }
+
+    /// <summary>
+    /// Obtiene los contadores agregados de Órdenes de Compra del tenant actual.
+    /// </summary>
+    /// <remarks>
+    /// Una sola consulta agrupada: total y contadores por estado (Draft, Sent, PartiallyReceived,
+    /// Received, Cancelled). Mismo permiso de lectura que el listado. Sin caché.
+    /// </remarks>
+    /// <param name="cancellationToken">Token de cancelación</param>
+    [UseCase<GetPurchaseOrdersSummaryQuery>]
+    [HttpGet("summary")]
+    [ProducesResponseType(typeof(PurchaseOrderSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<PurchaseOrderSummaryDto>> GetPurchaseOrdersSummary(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _dispatcher.SendAsync(
+            new GetPurchaseOrdersSummaryQuery(),
+            cancellationToken);
+        return Ok(result);
     }
 
     [UseCase<CreatePurchaseOrderCommand>]
