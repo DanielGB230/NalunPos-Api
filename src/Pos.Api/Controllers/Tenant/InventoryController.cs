@@ -40,11 +40,11 @@ public class InventoryController : ControllerBase
         CancellationToken cancellationToken)
     {
         var query = new GetInventoryStockQuery(
-            request.WarehouseId,
-            request.SearchTerm,
-            request.LowStockOnly,
-            request.PageNumber,
-            request.PageSize);
+            WarehouseId: request.WarehouseId,
+            SearchTerm: request.SearchTerm,
+            LowStockOnly: request.LowStockOnly,
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
@@ -61,13 +61,13 @@ public class InventoryController : ControllerBase
         CancellationToken cancellationToken)
     {
         var query = new GetInventoryMovementsQuery(
-            request.ProductId,
-            request.WarehouseId,
-            request.MovementType,
-            request.CreatedFrom,
-            request.CreatedTo,
-            request.PageNumber,
-            request.PageSize);
+            ProductId: request.ProductId,
+            WarehouseId: request.WarehouseId,
+            MovementType: request.MovementType,
+            CreatedFrom: request.CreatedFrom,
+            CreatedTo: request.CreatedTo,
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
@@ -86,7 +86,9 @@ public class InventoryController : ControllerBase
         [FromBody] UpdateStockMinThresholdRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new UpdateStockMinThresholdCommand(stockLevelId, request.MinStockThreshold);
+        var command = new UpdateStockMinThresholdCommand(
+            StockLevelId: stockLevelId,
+            MinStockThreshold: request.MinStockThreshold);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToNoContentResult(result);
     }
@@ -104,12 +106,12 @@ public class InventoryController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new RecordInventoryMovementCommand(
-            request.ProductId,
-            request.WarehouseId,
-            request.Quantity,
-            request.MovementType,
-            request.ReferenceId,
-            request.Notes);
+            ProductId: request.ProductId,
+            WarehouseId: request.WarehouseId,
+            Quantity: request.Quantity,
+            MovementType: request.MovementType,
+            ReferenceId: request.ReferenceId,
+            Notes: request.Notes);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, m => m.Id);
@@ -125,7 +127,7 @@ public class InventoryController : ControllerBase
         Guid productId,
         CancellationToken cancellationToken)
     {
-        var query = new GetProductStockQuery(productId);
+        var query = new GetProductStockQuery(ProductId: productId);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -142,12 +144,12 @@ public class InventoryController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetInventoryHistoryQuery(
-            productId,
-            request.WarehouseId,
-            request.PageNumber,
-            request.PageSize,
-            request.StartDate,
-            request.EndDate);
+            ProductId: productId,
+            WarehouseId: request.WarehouseId,
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            StartDate: request.StartDate,
+            EndDate: request.EndDate);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);

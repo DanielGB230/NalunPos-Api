@@ -105,11 +105,11 @@ public class TenantsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateTenantCommand(
-            request.Name,
-            request.DocumentNumber,
-            request.BaseCurrency,
-            request.AdminEmail,
-            request.AdminPassword);
+            Name: request.Name,
+            DocumentNumber: request.DocumentNumber,
+            BaseCurrency: request.BaseCurrency,
+            AdminEmail: request.AdminEmail,
+            AdminPassword: request.AdminPassword);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, id => id);
@@ -128,7 +128,7 @@ public class TenantsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
-        var result = await _dispatcher.SendAsync(new GetTenantByIdQuery(id), cancellationToken);
+        var result = await _dispatcher.SendAsync(new GetTenantByIdQuery(Id: id), cancellationToken);
         return this.ToActionResult(result);
     }
 
@@ -149,7 +149,9 @@ public class TenantsController : ControllerBase
         [FromBody] UpdateTenantRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _dispatcher.SendAsync(new UpdateTenantCommand(id, request.Name), cancellationToken);
+        var result = await _dispatcher.SendAsync(
+            new UpdateTenantCommand(Id: id, Name: request.Name),
+            cancellationToken);
         return this.ToActionResult(result);
     }
 
@@ -173,8 +175,8 @@ public class TenantsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = request.IsActive
-            ? await _dispatcher.SendAsync(new ActivateTenantCommand(id), cancellationToken)
-            : await _dispatcher.SendAsync(new SuspendTenantCommand(id), cancellationToken);
+            ? await _dispatcher.SendAsync(new ActivateTenantCommand(Id: id), cancellationToken)
+            : await _dispatcher.SendAsync(new SuspendTenantCommand(Id: id), cancellationToken);
 
         return this.ToActionResult(result);
     }

@@ -34,11 +34,11 @@ public class PaymentsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new ProcessPaymentCommand(
-            request.SaleId,
-            request.Amount,
-            request.Method,
-            request.Currency,
-            request.ExternalReference);
+            SaleId: request.SaleId,
+            Amount: request.Amount,
+            Method: request.Method,
+            Currency: request.Currency,
+            ExternalReference: request.ExternalReference);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, p => p.Id);
@@ -51,7 +51,7 @@ public class PaymentsController : ControllerBase
         Guid saleId,
         CancellationToken cancellationToken)
     {
-        var query = new GetPaymentsBySaleIdQuery(saleId);
+        var query = new GetPaymentsBySaleIdQuery(SaleId: saleId);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
     }

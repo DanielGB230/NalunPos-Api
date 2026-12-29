@@ -46,8 +46,8 @@ public class OutboxDeadLetterController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetDeadLetterMessagesQuery(
-            request?.PageNumber ?? 1,
-            request?.PageSize ?? 50);
+            PageNumber: request?.PageNumber ?? 1,
+            PageSize: request?.PageSize ?? 50);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result, paged => new PagedResult<DeadLetterMessageResponse>(
@@ -75,7 +75,7 @@ public class OutboxDeadLetterController : ControllerBase
         [FromBody] ReprocessDeadLetterMessagesRequest request,
         CancellationToken cancellationToken = default)
     {
-        var command = new ReprocessDeadLetterMessagesCommand(request?.MessageIds ?? Array.Empty<Guid>());
+        var command = new ReprocessDeadLetterMessagesCommand(MessageIds: request?.MessageIds ?? Array.Empty<Guid>());
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result, count => new ReprocessDeadLetterMessagesResponse(count));

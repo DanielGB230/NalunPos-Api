@@ -95,7 +95,9 @@ public class InvoiceReconciliationBackgroundService : BackgroundService
 
                 var dispatcher = tenantScope.ServiceProvider.GetRequiredService<IDispatcher>();
                 var result = await dispatcher.SendAsync(
-                    new ReconcileInvoiceCommand(pendingInvoice.Id, _settings.MaxReconciliationAttempts),
+                    new ReconcileInvoiceCommand(
+                        InvoiceId: pendingInvoice.Id,
+                        MaxAttempts: _settings.MaxReconciliationAttempts),
                     cancellationToken);
 
                 if (result.IsSuccess)

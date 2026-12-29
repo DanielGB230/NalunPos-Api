@@ -35,11 +35,14 @@ public class InvoicesController : ControllerBase
         [FromBody] IssueInvoiceRequest request,
         CancellationToken cancellationToken)
     {
+        // F1.P.2-API: se nombran los argumentos conservando exactamente el mapeo posicional actual.
+        // Deuda reportada: DocumentNumber no debe venir del TaxId del cliente; debe originarse en
+        // una numeración correlativa del servidor (ver informe F1.P.2-API).
         var command = new IssueInvoiceCommand(
-            request.SaleId,
-            request.DocumentType,
-            request.CustomerTaxIdValue,
-            request.CustomerTaxCountryCode);
+            SaleId: request.SaleId,
+            DocumentType: request.DocumentType,
+            DocumentNumber: request.CustomerTaxIdValue,
+            CustomerTaxId: request.CustomerTaxCountryCode);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetInvoiceById), i => i.Id);
@@ -51,7 +54,7 @@ public class InvoicesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInvoiceById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetInvoiceByIdQuery(id);
+        var query = new GetInvoiceByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -64,7 +67,7 @@ public class InvoicesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Reconcile(Guid id, CancellationToken cancellationToken)
     {
-        var command = new ReconcileInvoiceCommand(id);
+        var command = new ReconcileInvoiceCommand(InvoiceId: id);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }

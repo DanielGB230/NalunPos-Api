@@ -33,10 +33,10 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetUsersQuery(
-            request.PageNumber,
-            request.PageSize,
-            request.SearchTerm,
-            request.IsActive);
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            SearchTerm: request.SearchTerm,
+            IsActive: request.IsActive);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
@@ -48,7 +48,7 @@ public class UsersController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetUserById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetUserByIdQuery(id);
+        var query = new GetUserByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -65,11 +65,11 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateUserCommand(
-            request.FirstName,
-            request.LastName,
-            request.Email,
-            request.Password,
-            request.RoleId);
+            FirstName: request.FirstName,
+            LastName: request.LastName,
+            Email: request.Email,
+            Password: request.Password,
+            RoleId: request.RoleId);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetUserById), u => u.Id);
@@ -87,10 +87,10 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UpdateUserCommand(
-            id,
-            request.FirstName,
-            request.LastName,
-            request.Email);
+            Id: id,
+            FirstName: request.FirstName,
+            LastName: request.LastName,
+            Email: request.Email);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
@@ -109,8 +109,8 @@ public class UsersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UpdateUserRoleCommand(
-            id,
-            request.RoleId);
+            Id: id,
+            RoleId: request.RoleId);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
@@ -129,13 +129,13 @@ public class UsersController : ControllerBase
     {
         if (request.IsActive)
         {
-            var command = new ActivateUserCommand(id);
+            var command = new ActivateUserCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }
         else
         {
-            var command = new DeactivateUserCommand(id);
+            var command = new DeactivateUserCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }

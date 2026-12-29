@@ -32,7 +32,11 @@ public class StockTransfersController : ControllerBase
         [FromQuery] GetStockTransfersRequest request,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetStockTransfersQuery(request.PageNumber, request.PageSize, request.SourceWarehouseId, request.DestinationWarehouseId);
+        var query = new GetStockTransfersQuery(
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            SourceWarehouseId: request.SourceWarehouseId,
+            DestinationWarehouseId: request.DestinationWarehouseId);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -47,10 +51,10 @@ public class StockTransfersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateStockTransferCommand(
-            request.SourceWarehouseId,
-            request.DestinationWarehouseId,
-            request.Items.Select(i => new CreateStockTransferLineDto(i.ProductId, i.Quantity)).ToList(),
-            request.Notes);
+            SourceWarehouseId: request.SourceWarehouseId,
+            DestinationWarehouseId: request.DestinationWarehouseId,
+            Lines: request.Items.Select(i => new CreateStockTransferLineDto(i.ProductId, i.Quantity)).ToList(),
+            Notes: request.Notes);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, t => t.Id);

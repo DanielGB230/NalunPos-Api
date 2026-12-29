@@ -33,7 +33,7 @@ public class DemandForecastController : ControllerBase
         [FromQuery] int daysAhead = 30,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetDemandForecastQuery(productId, daysAhead);
+        var query = new GetDemandForecastQuery(ProductId: productId, DaysAhead: daysAhead);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }

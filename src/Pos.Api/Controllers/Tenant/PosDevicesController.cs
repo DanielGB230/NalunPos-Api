@@ -33,7 +33,7 @@ public class PosDevicesController : ControllerBase
         Guid branchId,
         CancellationToken cancellationToken)
     {
-        var query = new GetPosDevicesByBranchQuery(branchId);
+        var query = new GetPosDevicesByBranchQuery(BranchId: branchId);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
     }
@@ -44,7 +44,7 @@ public class PosDevicesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPosDeviceById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetPosDeviceByIdQuery(id);
+        var query = new GetPosDeviceByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -59,7 +59,10 @@ public class PosDevicesController : ControllerBase
         [FromBody] RegisterPosDeviceRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new RegisterPosDeviceCommand(request.BranchId, request.Name, request.SerialNumber);
+        var command = new RegisterPosDeviceCommand(
+            BranchId: request.BranchId,
+            Name: request.Name,
+            SerialNumber: request.SerialNumber);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetPosDeviceById), d => d.Id);
     }
@@ -70,7 +73,7 @@ public class PosDevicesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> PingPosDevice(Guid id, CancellationToken cancellationToken)
     {
-        var command = new PingPosDeviceCommand(id);
+        var command = new PingPosDeviceCommand(Id: id);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }

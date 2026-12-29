@@ -33,12 +33,12 @@ public class SalesController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetSalesQuery(
-            request.PageNumber,
-            request.PageSize,
-            request.CustomerId,
-            request.Status,
-            request.StartDate,
-            request.EndDate);
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            CustomerId: request.CustomerId,
+            Status: request.Status,
+            StartDate: request.StartDate,
+            EndDate: request.EndDate);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
@@ -50,7 +50,7 @@ public class SalesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSaleById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetSaleByIdQuery(id);
+        var query = new GetSaleByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -67,12 +67,12 @@ public class SalesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateSaleCommand(
-            request.ReceiptNumber,
-            request.SessionId,
-            request.CustomerId,
-            request.Items.Select(i => new CreateSaleItemDto(i.ProductId, i.ProductName, i.Quantity, i.UnitPriceAmount)).ToList(),
-            request.TaxRatePercentage,
-            request.Currency);
+            ReceiptNumber: request.ReceiptNumber,
+            SessionId: request.SessionId,
+            CustomerId: request.CustomerId,
+            LineItems: request.Items.Select(i => new CreateSaleItemDto(i.ProductId, i.ProductName, i.Quantity, i.UnitPriceAmount)).ToList(),
+            TaxRatePercentage: request.TaxRatePercentage,
+            Currency: request.Currency);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetSaleById), s => s.Id);

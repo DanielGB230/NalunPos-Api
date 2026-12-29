@@ -44,7 +44,10 @@ public class RolesController : ControllerBase
         [FromBody] CreateRoleRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new CreateRoleCommand(request.Name, request.Description, request.Permissions);
+        var command = new CreateRoleCommand(
+            Name: request.Name,
+            Description: request.Description,
+            Permissions: request.Permissions);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, r => r.Id);
     }

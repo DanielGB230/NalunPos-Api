@@ -33,7 +33,7 @@ public class BranchesController : ControllerBase
         [FromQuery] bool? isActive = null,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetBranchesQuery(isActive);
+        var query = new GetBranchesQuery(IsActive: isActive);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
     }
@@ -44,7 +44,7 @@ public class BranchesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetBranchById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetBranchByIdQuery(id);
+        var query = new GetBranchByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -59,12 +59,12 @@ public class BranchesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateBranchCommand(
-            request.Name,
-            request.Street,
-            request.City,
-            request.Country,
-            request.ZipCode,
-            request.PhoneNumber);
+            Name: request.Name,
+            Street: request.Street,
+            City: request.City,
+            ZipCode: request.ZipCode,
+            Country: request.Country,
+            PhoneNumber: request.PhoneNumber);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetBranchById), b => b.Id);
@@ -82,13 +82,13 @@ public class BranchesController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UpdateBranchCommand(
-            id,
-            request.Name,
-            request.Street,
-            request.City,
-            request.Country,
-            request.ZipCode,
-            request.PhoneNumber);
+            Id: id,
+            Name: request.Name,
+            Street: request.Street,
+            City: request.City,
+            ZipCode: request.ZipCode,
+            Country: request.Country,
+            PhoneNumber: request.PhoneNumber);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
@@ -107,13 +107,13 @@ public class BranchesController : ControllerBase
     {
         if (request.IsActive)
         {
-            var command = new ActivateBranchCommand(id);
+            var command = new ActivateBranchCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }
         else
         {
-            var command = new DeactivateBranchCommand(id);
+            var command = new DeactivateBranchCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }

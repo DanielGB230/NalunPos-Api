@@ -43,7 +43,10 @@ public class CashRegistersController : ControllerBase
         [FromBody] CreateCashRegisterRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new CreateCashRegisterCommand(request.BranchId, request.Name, request.SerialNumber);
+        var command = new CreateCashRegisterCommand(
+            BranchId: request.BranchId,
+            Name: request.Name,
+            SerialNumber: request.SerialNumber);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, c => c.Id);
     }
@@ -59,7 +62,12 @@ public class CashRegistersController : ControllerBase
         [FromBody] OpenCashRegisterSessionRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new OpenCashRegisterSessionCommand(registerId, request.UserId, request.InitialAmount, request.Currency, request.Notes);
+        var command = new OpenCashRegisterSessionCommand(
+            CashRegisterId: registerId,
+            UserId: request.UserId,
+            InitialAmount: request.InitialAmount,
+            Currency: request.Currency,
+            Notes: request.Notes);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -74,7 +82,12 @@ public class CashRegistersController : ControllerBase
         [FromBody] CloseCashRegisterSessionRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new CloseCashRegisterSessionCommand(sessionId, request.ActualFinalAmount, request.ExpectedFinalAmount, request.Currency, request.Notes);
+        var command = new CloseCashRegisterSessionCommand(
+            SessionId: sessionId,
+            ActualFinalAmount: request.ActualFinalAmount,
+            ExpectedFinalAmount: request.ExpectedFinalAmount,
+            Currency: request.Currency,
+            Notes: request.Notes);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -87,7 +100,7 @@ public class CashRegistersController : ControllerBase
         Guid registerId,
         CancellationToken cancellationToken)
     {
-        var query = new GetActiveSessionQuery(registerId);
+        var query = new GetActiveSessionQuery(CashRegisterId: registerId);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         if (result == null) return NotFound("No existe una sesión activa abierta para esta caja.");
         return Ok(result);

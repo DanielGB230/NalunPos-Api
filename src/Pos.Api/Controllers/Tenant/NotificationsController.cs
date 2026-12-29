@@ -36,10 +36,10 @@ public class NotificationsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetUserNotificationsQuery(
-            userId,
-            request.UnreadOnly ?? false,
-            request.PageNumber,
-            request.PageSize);
+            UserId: userId,
+            UnreadOnly: request.UnreadOnly ?? false,
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
@@ -54,7 +54,10 @@ public class NotificationsController : ControllerBase
         [FromBody] CreateSystemNotificationRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new CreateSystemNotificationCommand(request.UserId, request.Title, request.Message);
+        var command = new CreateSystemNotificationCommand(
+            UserId: request.UserId,
+            Title: request.Title,
+            Message: request.Message);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, n => n.Id);
     }
@@ -65,7 +68,7 @@ public class NotificationsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> MarkAsRead(Guid id, CancellationToken cancellationToken)
     {
-        var command = new MarkNotificationAsReadCommand(id);
+        var command = new MarkNotificationAsReadCommand(Id: id);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }

@@ -51,12 +51,12 @@ public class CategoriesController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetCategoriesQuery(
-            request.PageNumber,
-            request.PageSize,
-            request.SearchTerm,
-            request.IsActive,
-            request.CreatedFrom,
-            request.CreatedTo);
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            SearchTerm: request.SearchTerm,
+            IsActive: request.IsActive,
+            CreatedFrom: request.CreatedFrom,
+            CreatedTo: request.CreatedTo);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
@@ -90,7 +90,7 @@ public class CategoriesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCategoryById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetCategoryByIdQuery(id);
+        var query = new GetCategoryByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -106,7 +106,7 @@ public class CategoriesController : ControllerBase
         [FromBody] CreateCategoryRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new CreateCategoryCommand(request.Name, request.Description);
+        var command = new CreateCategoryCommand(Name: request.Name, Description: request.Description);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetCategoryById), c => c.Id);
     }
@@ -124,7 +124,7 @@ public class CategoriesController : ControllerBase
         [FromBody] UpdateCategoryRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new UpdateCategoryCommand(id, request.Name, request.Description);
+        var command = new UpdateCategoryCommand(Id: id, Name: request.Name, Description: request.Description);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -144,13 +144,13 @@ public class CategoriesController : ControllerBase
     {
         if (request.IsActive)
         {
-            var command = new ActivateCategoryCommand(id);
+            var command = new ActivateCategoryCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }
         else
         {
-            var command = new DeactivateCategoryCommand(id);
+            var command = new DeactivateCategoryCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }

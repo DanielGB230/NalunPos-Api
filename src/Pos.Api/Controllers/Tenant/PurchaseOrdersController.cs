@@ -31,7 +31,12 @@ public class PurchaseOrdersController : ControllerBase
         [FromQuery] GetPurchaseOrdersRequest request,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetPurchaseOrdersQuery(request.PageNumber, request.PageSize, request.SupplierId, request.WarehouseId, request.Status);
+        var query = new GetPurchaseOrdersQuery(
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            SupplierId: request.SupplierId,
+            WarehouseId: request.WarehouseId,
+            Status: request.Status);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -47,11 +52,11 @@ public class PurchaseOrdersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreatePurchaseOrderCommand(
-            request.SupplierId,
-            request.WarehouseId,
-            request.OrderNumber,
-            request.Items.Select(i => new CreatePurchaseOrderLineDto(i.ProductId, i.Quantity, i.UnitCostAmount, i.Currency)).ToList(),
-            request.Notes);
+            SupplierId: request.SupplierId,
+            WarehouseId: request.WarehouseId,
+            OrderNumber: request.OrderNumber,
+            Lines: request.Items.Select(i => new CreatePurchaseOrderLineDto(i.ProductId, i.Quantity, i.UnitCostAmount, i.Currency)).ToList(),
+            Notes: request.Notes);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, p => p.Id);
@@ -65,7 +70,7 @@ public class PurchaseOrdersController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SendPurchaseOrder(Guid id, CancellationToken cancellationToken)
     {
-        var command = new SendPurchaseOrderCommand(id);
+        var command = new SendPurchaseOrderCommand(PurchaseOrderId: id);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -82,8 +87,8 @@ public class PurchaseOrdersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new ReceivePurchaseOrderCommand(
-            id,
-            request.Lines.Select(l => new ReceivePurchaseOrderLineDto(l.ProductId, l.ReceivedQuantity, l.BatchNumber, l.ExpirationDate)).ToList());
+            PurchaseOrderId: id,
+            ReceivedLines: request.Lines.Select(l => new ReceivePurchaseOrderLineDto(l.ProductId, l.ReceivedQuantity, l.BatchNumber, l.ExpirationDate)).ToList());
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }

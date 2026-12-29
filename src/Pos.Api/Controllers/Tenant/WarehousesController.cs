@@ -54,9 +54,9 @@ public class WarehousesController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetStockLevelsByWarehouseQuery(
-            warehouseId,
-            request.PageNumber,
-            request.PageSize);
+            WarehouseId: warehouseId,
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
@@ -76,11 +76,11 @@ public class WarehousesController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetWarehouseMovementsQuery(
-            warehouseId,
-            request.PageNumber,
-            request.PageSize,
-            request.StartDate,
-            request.EndDate);
+            WarehouseId: warehouseId,
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            StartDate: request.StartDate,
+            EndDate: request.EndDate);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
@@ -96,7 +96,11 @@ public class WarehousesController : ControllerBase
         [FromBody] CreateWarehouseRequest request,
         CancellationToken cancellationToken)
     {
-        var command = new CreateWarehouseCommand(request.BranchId, request.Name, request.Description, request.IsDefault);
+        var command = new CreateWarehouseCommand(
+            BranchId: request.BranchId,
+            Name: request.Name,
+            Description: request.Description,
+            IsDefault: request.IsDefault);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, w => w.Id);
     }

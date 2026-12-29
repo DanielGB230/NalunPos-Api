@@ -33,10 +33,10 @@ public class StockAdjustmentsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateStockAdjustmentCommand(
-            request.WarehouseId,
-            request.Reason,
-            request.Items.Select(i => new CreateStockAdjustmentLineDto(i.ProductId, i.Quantity)).ToList(),
-            request.Notes);
+            WarehouseId: request.WarehouseId,
+            Reason: request.Reason,
+            Lines: request.Items.Select(i => new CreateStockAdjustmentLineDto(i.ProductId, i.Quantity)).ToList(),
+            Notes: request.Notes);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, a => a.Id);

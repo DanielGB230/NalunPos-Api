@@ -34,7 +34,9 @@ public class AiGovernanceController : ControllerBase
         [FromQuery] GetPendingActionsRequest request,
         CancellationToken cancellationToken = default)
     {
-        var query = new GetPendingAgentActionsQuery(request.PageNumber, request.PageSize);
+        var query = new GetPendingAgentActionsQuery(
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
     }
@@ -49,10 +51,10 @@ public class AiGovernanceController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new ProposeAgentActionCommand(
-            request.AgentId,
-            request.ProposedActionType,
-            request.PayloadJson,
-            request.RiskLevel);
+            AgentId: request.AgentId,
+            ProposedActionType: request.ProposedActionType,
+            PayloadJson: request.PayloadJson,
+            RiskLevel: request.RiskLevel);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, a => a.Id);
@@ -69,7 +71,7 @@ public class AiGovernanceController : ControllerBase
         CancellationToken cancellationToken)
     {
         bool approve = string.Equals(request.Action, "Approve", StringComparison.OrdinalIgnoreCase);
-        var command = new ReviewAgentActionCommand(id, approve);
+        var command = new ReviewAgentActionCommand(RecordId: id, Approve: approve);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
     }

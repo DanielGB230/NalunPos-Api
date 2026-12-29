@@ -39,13 +39,13 @@ public class ProductsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetProductsQuery(
-            request.PageNumber,
-            request.PageSize,
-            request.SearchTerm,
-            request.CategoryId,
-            request.IsActive,
-            request.CreatedFrom,
-            request.CreatedTo);
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            SearchTerm: request.SearchTerm,
+            CategoryId: request.CategoryId,
+            IsActive: request.IsActive,
+            CreatedFrom: request.CreatedFrom,
+            CreatedTo: request.CreatedTo);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
@@ -71,7 +71,7 @@ public class ProductsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetProductById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetProductByIdQuery(id);
+        var query = new GetProductByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -88,16 +88,16 @@ public class ProductsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateProductCommand(
-            request.Name,
-            request.Sku,
-            request.PriceAmount,
-            request.CategoryId,
-            request.Description,
-            request.Barcode,
-            request.CostAmount,
-            request.UnitOfMeasure,
-            request.Brand,
-            request.InitialStock);
+            Name: request.Name,
+            Sku: request.Sku,
+            PriceAmount: request.PriceAmount,
+            CategoryId: request.CategoryId,
+            Description: request.Description,
+            Barcode: request.Barcode,
+            CostAmount: request.CostAmount,
+            UnitOfMeasure: request.UnitOfMeasure,
+            Brand: request.Brand,
+            InitialStock: request.InitialStock);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetProductById), p => p.Id);
@@ -116,12 +116,12 @@ public class ProductsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UpdateProductCommand(
-            id,
-            request.Name,
-            request.Description,
-            request.Barcode,
-            request.CategoryId,
-            request.Brand);
+            Id: id,
+            Name: request.Name,
+            Description: request.Description,
+            Barcode: request.Barcode,
+            CategoryId: request.CategoryId,
+            Brand: request.Brand);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
@@ -140,8 +140,8 @@ public class ProductsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UpdateProductPriceCommand(
-            id,
-            request.PriceAmount);
+            ProductId: id,
+            PriceAmount: request.PriceAmount);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
@@ -162,13 +162,13 @@ public class ProductsController : ControllerBase
     {
         if (request.IsActive)
         {
-            var command = new ActivateProductCommand(id);
+            var command = new ActivateProductCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }
         else
         {
-            var command = new DeactivateProductCommand(id);
+            var command = new DeactivateProductCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }

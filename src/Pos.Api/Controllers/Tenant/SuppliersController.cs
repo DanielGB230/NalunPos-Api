@@ -34,10 +34,10 @@ public class SuppliersController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var query = new GetSuppliersQuery(
-            request.PageNumber,
-            request.PageSize,
-            request.SearchTerm,
-            request.IsActive);
+            PageNumber: request.PageNumber,
+            PageSize: request.PageSize,
+            SearchTerm: request.SearchTerm,
+            IsActive: request.IsActive);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return Ok(result);
@@ -59,7 +59,7 @@ public class SuppliersController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetSupplierById(Guid id, CancellationToken cancellationToken)
     {
-        var query = new GetSupplierByIdQuery(id);
+        var query = new GetSupplierByIdQuery(Id: id);
         var result = await _dispatcher.SendAsync(query, cancellationToken);
         return this.ToActionResult(result);
     }
@@ -74,16 +74,16 @@ public class SuppliersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new CreateSupplierCommand(
-            request.Name,
-            request.ContactName,
-            request.Email,
-            request.Phone,
-            request.Street,
-            request.City,
-            request.Country,
-            request.ZipCode,
-            request.TaxIdValue,
-            request.TaxCountryCode);
+            Name: request.Name,
+            TaxId: request.TaxIdValue,
+            TaxCountryCode: request.TaxCountryCode,
+            Street: request.Street,
+            City: request.City,
+            ZipCode: request.ZipCode,
+            Country: request.Country,
+            ContactName: request.ContactName,
+            Email: request.Email,
+            Phone: request.Phone);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToCreatedResult(result, nameof(GetSupplierById), s => s.Id);
@@ -101,17 +101,17 @@ public class SuppliersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var command = new UpdateSupplierCommand(
-            id,
-            request.Name,
-            request.ContactName,
-            request.Email,
-            request.Phone,
-            request.Street,
-            request.City,
-            request.Country,
-            request.ZipCode,
-            request.TaxIdValue,
-            request.TaxCountryCode);
+            Id: id,
+            Name: request.Name,
+            TaxId: request.TaxIdValue,
+            TaxCountryCode: request.TaxCountryCode,
+            Street: request.Street,
+            City: request.City,
+            ZipCode: request.ZipCode,
+            Country: request.Country,
+            ContactName: request.ContactName,
+            Email: request.Email,
+            Phone: request.Phone);
 
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return this.ToActionResult(result);
@@ -130,13 +130,13 @@ public class SuppliersController : ControllerBase
     {
         if (request.IsActive)
         {
-            var command = new ActivateSupplierCommand(id);
+            var command = new ActivateSupplierCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }
         else
         {
-            var command = new DeactivateSupplierCommand(id);
+            var command = new DeactivateSupplierCommand(Id: id);
             var result = await _dispatcher.SendAsync(command, cancellationToken);
             return this.ToActionResult(result);
         }

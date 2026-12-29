@@ -69,7 +69,10 @@ public class AuthController : ControllerBase
             return await this.ToAuthProblemAsync(AuthAudienceErrors.Unresolved);
         }
 
-        var command = new LoginCommand(request.Email, request.Password, audience);
+        var command = new LoginCommand(
+            Email: request.Email,
+            Password: request.Password,
+            Audience: audience);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return await this.ToAuthResultAsync(result, audience);
     }
@@ -108,7 +111,9 @@ public class AuthController : ControllerBase
         }
 
         string? refreshToken = Request.Cookies[_cookieWriter.CookieNameFor(audience)];
-        var command = new RefreshTokenCommand(refreshToken ?? string.Empty, audience);
+        var command = new RefreshTokenCommand(
+            RefreshToken: refreshToken ?? string.Empty,
+            Audience: audience);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
         return await this.ToAuthResultAsync(result, audience);
     }
@@ -135,7 +140,7 @@ public class AuthController : ControllerBase
         }
 
         string? refreshToken = Request.Cookies[_cookieWriter.CookieNameFor(audience)];
-        var command = new LogoutCommand(refreshToken);
+        var command = new LogoutCommand(RefreshToken: refreshToken);
         var result = await _dispatcher.SendAsync(command, cancellationToken);
 
         // Borrar SOLO la cookie de esta audiencia (idempotencia).
