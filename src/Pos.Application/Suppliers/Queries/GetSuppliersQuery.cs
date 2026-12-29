@@ -4,6 +4,7 @@ using Pos.Application.Common.Interfaces;
 using Pos.Application.Common.Models;
 using Pos.Application.Suppliers.DTOs;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 
 namespace Pos.Application.Suppliers.Queries;
 
@@ -29,12 +30,13 @@ public class GetSuppliersQueryHandler : IQueryHandler<GetSuppliersQuery, PagedRe
 
     public async Task<PagedResult<SupplierDto>> HandleAsync(GetSuppliersQuery request, CancellationToken cancellationToken)
     {
-        var (items, totalCount) = await _supplierRepository.GetPagedAsync(
+        var filter = new SupplierListFilter(
             request.PageNumber,
             request.PageSize,
             request.SearchTerm,
-            request.IsActive,
-            cancellationToken);
+            request.IsActive);
+
+        var (items, totalCount) = await _supplierRepository.GetPagedAsync(filter, cancellationToken);
 
         var dtos = items.Select(SupplierDto.FromEntity).ToList();
 

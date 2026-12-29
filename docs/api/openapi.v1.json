@@ -3600,6 +3600,40 @@
         ],
         "type": "object"
       },
+      "SupplierSummaryDto": {
+        "properties": {
+          "active": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "inactive": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "total",
+          "active",
+          "inactive"
+        ],
+        "type": "object"
+      },
       "SystemNotificationDto": {
         "properties": {
           "createdAtUtc": {
@@ -12084,6 +12118,7 @@
       "get": {
         "parameters": [
           {
+            "description": "Término de búsqueda por nombre, TaxId, contacto o correo (máximo 100 caracteres). Los caracteres %, _ y [ se buscan literalmente.",
             "in": "query",
             "name": "SearchTerm",
             "schema": {
@@ -12091,6 +12126,7 @@
             }
           },
           {
+            "description": "Estado exacto del proveedor: true (activos) o false (inactivos).",
             "in": "query",
             "name": "IsActive",
             "schema": {
@@ -12098,6 +12134,7 @@
             }
           },
           {
+            "description": "Página solicitada (>= 1). Fuera de rango devuelve 400 con code Supplier.PageNumberOutOfRange.",
             "in": "query",
             "name": "PageNumber",
             "schema": {
@@ -12110,6 +12147,7 @@
             }
           },
           {
+            "description": "Tamaño de página entre 1 y 100. Fuera de rango devuelve 400 con code Supplier.PageSizeOutOfRange.",
             "in": "query",
             "name": "PageSize",
             "schema": {
@@ -12142,6 +12180,26 @@
               }
             },
             "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "401": {
             "content": {
@@ -12309,6 +12367,75 @@
               }
             },
             "description": "Conflict"
+          }
+        },
+        "tags": [
+          "Suppliers"
+        ]
+      }
+    },
+    "/api/v1/suppliers/summary": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierSummaryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierSummaryDto"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierSummaryDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden"
           }
         },
         "tags": [

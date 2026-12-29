@@ -28,6 +28,7 @@ public class SuppliersController : ControllerBase
     [UseCase<GetSuppliersQuery>]
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<SupplierDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<SupplierDto>>> GetSuppliers(
         [FromQuery] GetSuppliersRequest request,
         CancellationToken cancellationToken = default)
@@ -39,6 +40,16 @@ public class SuppliersController : ControllerBase
             request.IsActive);
 
         var result = await _dispatcher.SendAsync(query, cancellationToken);
+        return Ok(result);
+    }
+
+    [UseCase<GetSuppliersSummaryQuery>]
+    [HttpGet("summary")]
+    [ProducesResponseType(typeof(SupplierSummaryDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SupplierSummaryDto>> GetSuppliersSummary(
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _dispatcher.SendAsync(new GetSuppliersSummaryQuery(), cancellationToken);
         return Ok(result);
     }
 

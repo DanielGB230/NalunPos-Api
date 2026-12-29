@@ -2,6 +2,7 @@ namespace Pos.Application.Tests.Support.Fakes;
 
 using Pos.Domain.Entities;
 using Pos.Domain.Interfaces;
+using Pos.Domain.Models;
 using Pos.Domain.ValueObjects;
 
 public sealed class FakeSupplierRepository : ISupplierRepository
@@ -15,5 +16,12 @@ public sealed class FakeSupplierRepository : ISupplierRepository
     public Task AddAsync(Supplier supplier, CancellationToken cancellationToken = default) { Suppliers.Add(supplier); return Task.CompletedTask; }
     public void Update(Supplier supplier) { }
     public void Delete(Supplier supplier) => Suppliers.Remove(supplier);
-    public Task<(IReadOnlyList<Supplier> Items, int TotalCount)> GetPagedAsync(int pageNumber, int pageSize, string? searchTerm = null, bool? isActive = null, CancellationToken cancellationToken = default) => Task.FromResult<(IReadOnlyList<Supplier>, int)>((Suppliers, Suppliers.Count));
+    public Task<(IReadOnlyList<Supplier> Items, int TotalCount)> GetPagedAsync(SupplierListFilter filter, CancellationToken cancellationToken = default) => Task.FromResult<(IReadOnlyList<Supplier>, int)>((Suppliers, Suppliers.Count));
+
+    public Task<SupplierSummary> GetSummaryAsync(CancellationToken cancellationToken = default)
+    {
+        int total = Suppliers.Count;
+        int active = Suppliers.Count(s => s.IsActive);
+        return Task.FromResult(new SupplierSummary(total, active, total - active));
+    }
 }
