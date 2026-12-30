@@ -34,7 +34,12 @@ public class PurchaseOrderListFilteringSliceIntegrationTests
         using var factory = new MsSqlWebApplicationFactory(_fixture.ConnectionString);
         var (client, user, _) = await AuthenticatedClientFactory.CreateAuthenticatedClientAsync(
             factory,
-            permissions: [Permissions.PurchaseOrders.View]);
+            permissions:
+            [
+                Permissions.PurchaseOrders.View,
+                Permissions.PurchaseOrders.Send,
+                Permissions.PurchaseOrders.Receive
+            ]);
 
         using (client)
         {
@@ -278,6 +283,26 @@ public class PurchaseOrderListFilteringSliceIntegrationTests
             Assert.Equal(
                 summary.Total,
                 summary.Draft + summary.Sent + summary.PartiallyReceived + summary.Received + summary.Cancelled);
+
+            // --- Send y Receive: la respuesta 200 devuelve los nombres reales resueltos por el
+            // repositorio en una única lectura, sin textos vacíos ni búsquedas duplicadas.
+            PurchaseOrderListItem sent = await SendPurchaseOrderAsync(client, order01Id);
+            Assert.Equal(order01Id, sent.Id);
+            Assert.Equal($"{prefix}-ORD-01", sent.OrderNumber);
+            Assert.Equal($"{prefix} Proveedor Alfa", sent.SupplierName);
+            Assert.Equal($"{prefix} Almacén A", sent.WarehouseName);
+            Assert.Equal("Sent", sent.Status);
+
+            PurchaseOrderListItem received = await ReceivePurchaseOrderAsync(
+                client,
+                order01Id,
+                catalog.ProductId,
+                receivedQuantity: 2m);
+            Assert.Equal(order01Id, received.Id);
+            Assert.Equal($"{prefix}-ORD-01", received.OrderNumber);
+            Assert.Equal($"{prefix} Proveedor Alfa", received.SupplierName);
+            Assert.Equal($"{prefix} Almacén A", received.WarehouseName);
+            Assert.Equal("Received", received.Status);
         }
     }
 
@@ -596,6 +621,64 @@ public class PurchaseOrderListFilteringSliceIntegrationTests
         }
 
         return new PurchaseOrderListPage(items, totalCountElement.GetInt32());
+    }
+
+    private static async Task<PurchaseOrderListItem> SendPurchaseOrderAsync(HttpClient client, Guid orderId)
+    {
+        using HttpResponseMessage response = await client.PatchAsync(
+            $"/api/v1/purchase-orders/{orderId}/send",
+            content: null);
+        return await ReadPurchaseOrderActionResponseAsync(response, "send", orderId);
+    }
+
+    private static async Task<PurchaseOrderListItem> ReceivePurchaseOrderAsync(
+        HttpClient client,
+        Guid orderId,
+        Guid productId,
+        decimal receivedQuantity)
+    {
+        var payload = new
+        {
+            lines = new[]
+            {
+                new
+                {
+                    productId,
+                    receivedQuantity
+                }
+            }
+        };
+
+        using HttpResponseMessage response = await client.PatchAsync(
+            $"/api/v1/purchase-orders/{orderId}/receive",
+            JsonContent.Create(payload));
+        return await ReadPurchaseOrderActionResponseAsync(response, "receive", orderId);
+    }
+
+    private static async Task<PurchaseOrderListItem> ReadPurchaseOrderActionResponseAsync(
+        HttpResponseMessage response,
+        string action,
+        Guid orderId)
+    {
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.True(
+            response.StatusCode == HttpStatusCode.OK,
+            $"PATCH /api/v1/purchase-orders/{orderId}/{action} devolvió {(int)response.StatusCode}: {body}");
+
+        using var document = JsonDocument.Parse(body);
+        JsonElement root = document.RootElement;
+        Assert.True(root.TryGetProperty("id", out JsonElement idElement), $"La respuesta de {action} no incluye 'id': {body}");
+        Assert.True(root.TryGetProperty("orderNumber", out JsonElement orderNumberElement), $"La respuesta de {action} no incluye 'orderNumber': {body}");
+        Assert.True(root.TryGetProperty("supplierName", out JsonElement supplierNameElement), $"La respuesta de {action} no incluye 'supplierName': {body}");
+        Assert.True(root.TryGetProperty("warehouseName", out JsonElement warehouseNameElement), $"La respuesta de {action} no incluye 'warehouseName': {body}");
+        Assert.True(root.TryGetProperty("status", out JsonElement statusElement), $"La respuesta de {action} no incluye 'status': {body}");
+
+        return new PurchaseOrderListItem(
+            idElement.GetGuid(),
+            orderNumberElement.GetString()!,
+            supplierNameElement.GetString()!,
+            warehouseNameElement.GetString()!,
+            statusElement.GetString()!);
     }
 
     private static async Task<PurchaseOrderSummarySnapshot> ReadSummaryAsync(HttpClient client)

@@ -12,6 +12,14 @@ public sealed class FakePurchaseOrderRepository : IPurchaseOrderRepository
 
     public Task<PurchaseOrder?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Orders.FirstOrDefault(o => o.Id == id));
 
+    public Task<PurchaseOrderListEntry?> GetEntryByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var order = Orders.FirstOrDefault(o => o.Id == id);
+        return Task.FromResult(order is null
+            ? null
+            : new PurchaseOrderListEntry(order, string.Empty, string.Empty));
+    }
+
     public Task<PurchaseOrder?> GetByOrderNumberAsync(string orderNumber, CancellationToken cancellationToken = default) => Task.FromResult(Orders.FirstOrDefault(o => o.OrderNumber == orderNumber));
 
     public Task AddAsync(PurchaseOrder order, CancellationToken cancellationToken = default)

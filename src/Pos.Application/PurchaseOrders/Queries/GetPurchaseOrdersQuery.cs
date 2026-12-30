@@ -13,6 +13,7 @@ namespace Pos.Application.PurchaseOrders.Queries;
 /// Devuelve un <see cref="Result{T}"/> con <see cref="PagedResult{T}"/> para conservar el
 /// contrato JSON declarado por el endpoint y propagar errores de validación estables.
 /// </summary>
+[RequiresTenant]
 [HasPermission(Permissions.PurchaseOrders.View)]
 public record GetPurchaseOrdersQuery(
     int PageNumber = 1,

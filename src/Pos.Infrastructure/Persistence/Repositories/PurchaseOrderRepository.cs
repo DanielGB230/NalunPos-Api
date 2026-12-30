@@ -29,6 +29,38 @@ public class PurchaseOrderRepository : IPurchaseOrderRepository
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 
+    public async Task<PurchaseOrderListEntry?> GetEntryByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        // Una sola lectura del repositorio: nombres de proveedor/almacén vía JOIN + líneas
+        // en lote. La orden guardada debe ser legible; si no, se devuelve null explícito
+        // para que el caso de uso falle en vez de responder con textos vacíos.
+        var names = await (
+                from p in _context.PurchaseOrders.AsNoTracking()
+                join s in _context.Suppliers.AsNoTracking() on p.SupplierId equals s.Id
+                join w in _context.Warehouses.AsNoTracking() on p.WarehouseId equals w.Id
+                where p.Id == id
+                select new
+                {
+                    SupplierName = s.Name,
+                    WarehouseName = w.Name
+                })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (names is null)
+        {
+            return null;
+        }
+
+        var order = await _context.PurchaseOrders
+            .AsNoTracking()
+            .Include(p => p.Lines)
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+        return order is null
+            ? null
+            : new PurchaseOrderListEntry(order, names.SupplierName, names.WarehouseName);
+    }
+
     public async Task<(IReadOnlyList<PurchaseOrderListEntry> Items, int TotalCount)> GetPagedAsync(
         PurchaseOrderListFilter filter,
         CancellationToken cancellationToken = default)
